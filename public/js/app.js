@@ -33,12 +33,24 @@
   }, true);
 
   // "Todo el saldo" writes the balance; the server checks it again.
-  panel.addEventListener('click', (e) => {
+  document.addEventListener('click', (e) => {
     const { importe } = e.target.dataset;
     if (!importe) return;
     const campo = e.target.form.elements.importe;
     campo.value = importe;
     campo.focus();
+  });
+
+  // A form opened by its own address has no HTMX (see `pagina_simple`), and
+  // must not keep showing the price of another time.
+  document.addEventListener('change', async (e) => {
+    const nombres = ['fecha', 'hora_inicio', 'hora_fin'];
+    const precio = e.target.closest('.hoja form')?.querySelector('.precio');
+    if (!precio || !nombres.includes(e.target.name)) return;
+    const datos = new FormData(precio.closest('form'));
+    const campos = nombres.map((n) => [n, datos.get(n)]);
+    const r = await fetch(`${precio.getAttribute('hx-get')}?${new URLSearchParams(campos)}`);
+    if (r.ok && !r.redirected) precio.innerHTML = await r.text();
   });
 
   // Changing the start keeps the length of the booking.

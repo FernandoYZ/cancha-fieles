@@ -79,6 +79,15 @@ pub(crate) fn mensaje_error(id: &str, texto: Option<&str>) -> Markup {
     html! { @if let Some(texto) = texto { p.error id=(id) { (texto) } } }
 }
 
+/// Link from a form back to the detail, in the panel. It says so itself: it
+/// would otherwise inherit where the form sends its answer.
+pub(crate) fn volver_al_detalle(reserva_id: i64) -> Markup {
+    html! {
+        a.boton href={ "/reservas/" (reserva_id) } hx-target="#panel-contenido" hx-swap="innerHTML"
+            hx-disabled-elt="unset" { "Volver" }
+    }
+}
+
 /// Title and close button of the panel. Without JavaScript the button is a plain link
 /// back to the schedule.
 pub(crate) fn encabezado(titulo: &str, volver: &str) -> Markup {

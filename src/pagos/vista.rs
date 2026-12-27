@@ -8,7 +8,7 @@ use super::{
 };
 use crate::{
     dinero::Centimos,
-    plantillas::{encabezado, mensaje_error},
+    plantillas::{encabezado, mensaje_error, volver_al_detalle},
     reservas::modelo::{Estado, Reserva},
     tiempo,
 };
@@ -105,7 +105,7 @@ pub(super) fn formulario(r: &Reserva, vistos: usize, f: &Formulario, e: &Errores
             input type="hidden" name="pagos_vistos" value=(vistos);
             div.acciones {
                 button.boton.principal type="submit" { "Registrar pago" }
-                a.boton href={ "/reservas/" (r.id) } { "Volver" }
+                (volver_al_detalle(r.id))
             }
         }
     }

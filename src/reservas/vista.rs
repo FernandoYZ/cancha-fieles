@@ -10,7 +10,7 @@ use super::{
 use crate::{
     dinero::Centimos,
     pagos::{self, modelo::Pago},
-    plantillas::{encabezado, mensaje_error},
+    plantillas::{encabezado, mensaje_error, volver_al_detalle},
     programacion::{self, Vista},
     tiempo::{self, APERTURA, CIERRE, INTERVALO},
 };
@@ -249,7 +249,7 @@ pub(super) fn confirmar_cancelacion(
             }
             div.acciones {
                 button.boton.peligro.lleno type="submit" { "Cancelar separación" }
-                a.boton href={ "/reservas/" (r.id) } { "Volver" }
+                (volver_al_detalle(r.id))
             }
         }
     }

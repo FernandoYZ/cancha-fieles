@@ -307,10 +307,11 @@ fn ocupado(r: &Reserva) -> Markup {
         a.ocupado.corto[intervalos == 1] href={ "/reservas/" (r.id) } style={ "--intervalos-r:" (intervalos) }
             title=(descripcion) aria-label=(descripcion) {
             strong { (r.responsable) }
-            // In half an hour there is only room for the state, next to the name.
+            // Half an hour is one line; the week view keeps only the circle there.
             span.cobro {
                 (indicador(estado))
-                @if intervalos > 1 { (r.precio) " " span.palabra { (estado.nombre()) } }
+                span.precio-corto[intervalos == 1] { (r.precio) }
+                @if intervalos > 1 { " " span.palabra { (estado.nombre()) } }
             }
             // Last, because it is what the stylesheet hides when a long name
             // needs the space: the position of the card already tells the time.

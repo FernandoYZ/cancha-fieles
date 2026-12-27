@@ -45,7 +45,13 @@ BEGIN
         + (SELECT COALESCE(SUM(monto), 0) FROM pagos WHERE reserva_id = NEW.reserva_id);
 END;
 
--- The history only grows.
+-- The history only grows. The first trigger stops INSERT OR REPLACE.
+CREATE TRIGGER tr_pagos_repetido BEFORE INSERT ON pagos
+WHEN EXISTS (SELECT 1 FROM pagos WHERE id = NEW.id)
+BEGIN
+    SELECT RAISE(ABORT, 'los pagos no se modifican');
+END;
+
 CREATE TRIGGER tr_pagos_update BEFORE UPDATE ON pagos
 BEGIN
     SELECT RAISE(ABORT, 'los pagos no se modifican');

@@ -17,11 +17,13 @@ Supuestos: tabla `pagos` con los nombres de columna del pedido; la de reservas s
 ## Tasks
 - [x] T1 Dominio y datos: dinero, tarifa, migración 003, repositorio de pagos (S1-S3, S6-S8), inline
 - [x] T2 Pantallas: detalle, registro, programación, edición y cancelación (S3-S7), inline
-- [ ] T3 Recorrido en navegador, documentación y verificación independiente (S9), inline y verificador
+- [x] T3 Recorrido en navegador, documentación y verificación independiente (S9), inline y verificador
 
 Riesgo: ítem 1 (migración de datos guardados e importes que no se pueden reconstruir).
 
 ## Log
+- L3 (2026-12-27) Verificación independiente: sin forma de romper importes ni migración (60 rondas de pagos, cambios y cancelaciones simultáneas). Corregido: precio en bloques de 30 minutos (vista de día), "Todo el saldo" y precio en páginas directas, documentación de migraciones y pruebas, `INSERT OR REPLACE` sobre pagos. Aceptado: en la semana, 30 minutos solo muestra el círculo; una cancelada no muestra saldo.
+- L2 (2026-12-27) Evidencia: 16 pruebas HTTP en rojo antes de implementar; 75 en verde (20 unitarias, 55 HTTP); recorridos en Chromium 34/34 y 23/23; la migración sobre una copia de la base real conserva las 1872 separaciones. Fallas previas corregidas: guardar desde una dirección directa no respondía, y "Volver" al cancelar reemplazaba la programación.
 - L1 (2026-12-27) Pedido: "Ya bueno, en la segunda entrega vas agregar pagos, esta es la 2da entrega", textual:
 
 > # Segunda entrega — Sistema de separación de canchas: tarifas e historial de pagos

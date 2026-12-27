@@ -102,7 +102,19 @@ Toca una separación y elige "Registrar pago": importe, método (efectivo, Yape 
 - No hay devoluciones: tampoco se puede pasar a un horario más barato que lo pagado.
 - En la repetición semanal, cada fecha tiene su precio y sus pagos. No hay un pago único para toda la serie.
 - No queda guardado qué usuario registró cada pago.
-- En bloques de 30 minutos la programación solo muestra el círculo; el precio está en el detalle.
+- En la vista de semana, los bloques de 30 minutos solo muestran el círculo; el precio está en la vista de día y en el detalle.
+
+## Migraciones
+
+El programa actualiza la base al iniciar, después de guardar una copia `antes-de-migrar-NNN.db` en la carpeta de respaldos. Cada migración se aplica completa o no se aplica, y una sola vez.
+
+| Migración | Contenido |
+|---|---|
+| `001_inicial.sql` | Canchas y separaciones |
+| `002_usuarios.sql` | Usuarios |
+| `003_pagos.sql` | Precio de cada separación e historial de pagos |
+
+La 003 calcula el precio de las separaciones que ya existían, incluidas las canceladas, según su horario. No cambia ningún otro dato y no crea pagos. Una versión anterior del programa no abre una base ya migrada.
 
 ## Publicar en internet
 
@@ -115,6 +127,8 @@ cargo run          # en modo debug, CSS y JS se leen del disco
 cargo test
 cargo clippy --all-targets -- -D warnings
 ```
+
+Las pruebas usan bases temporales, nunca `datos/`. Cubren tarifas, pagos, solicitudes simultáneas, cambios de horario con pagos, cancelaciones, reglas de la base y la migración desde la primera entrega. Lo que depende del navegador (panel, precio en vivo, tamaños de pantalla) se revisa a mano.
 
 | Ruta | Contenido |
 |---|---|

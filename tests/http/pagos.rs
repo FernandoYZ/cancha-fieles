@@ -400,6 +400,10 @@ async fn la_base_de_datos_protege_los_importes_por_si_sola() {
             "FOREIGN KEY",
         ),
         ("UPDATE pagos SET monto = 1", "no se modifican"),
+        (
+            "INSERT OR REPLACE INTO pagos (id, reserva_id, monto, metodo_pago, fecha_pago) VALUES (1, 1, 100, 'yape', 'x')",
+            "no se modifican",
+        ),
         ("DELETE FROM pagos", "no se eliminan"),
         (
             "UPDATE reserva SET precio_total = 7999",
@@ -418,5 +422,22 @@ async fn la_base_de_datos_protege_los_importes_por_si_sola() {
     ] {
         let error = app.sql(sql).await.unwrap_err();
         assert!(error.contains(motivo), "{sql}: {error}");
+    }
+}
+
+#[tokio::test]
+async fn media_hora_muestra_su_precio_y_volver_se_queda_en_el_panel() {
+    let app = App::nueva().await;
+    app.reservar(1, "2026-12-28", "17:30", "18:00").await;
+    let r = app.get("/?vista=dia&fecha=2026-12-28").await;
+    assert!(texto(&r).contains("S/20"));
+    for uri in ["/reservas/1/cancelar", "/reservas/1/pagos/nuevo"] {
+        let r = app.get(uri).await;
+        assert!(
+            r.cuerpo.contains(
+                "href=\"/reservas/1\" hx-target=\"#panel-contenido\" hx-swap=\"innerHTML\""
+            ),
+            "{uri}"
+        );
     }
 }

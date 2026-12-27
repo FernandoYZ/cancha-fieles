@@ -170,11 +170,12 @@ a, button, label { touch-action: manipulation; }
 .pago.parcial { background: linear-gradient(90deg, currentcolor 50%, transparent 0); }
 .pago.pagado { background: currentcolor; }
 .ocupado .cobro { font-weight: 650; }
+.ocupado .cobro > span { display: inline; margin: 0; font-size: inherit; }
 .ocupado .cobro .palabra { display: inline; margin: 0; font-size: inherit; font-weight: 500; }
 .ocupado.corto { flex-flow: row nowrap; align-items: center; justify-content: space-between; gap: .25rem; padding-block: 0; }
 .ocupado.corto > * { width: auto; }
 .ocupado.corto strong { display: block; min-width: 0; text-overflow: ellipsis; white-space: nowrap; }
-.ocupado.corto :is(.cobro, .pago) { margin: 0; }
+.ocupado.corto .cobro { flex: none; margin: 0; }
 
 .canceladas { position: sticky; left: 0; max-width: 40rem; margin: 0 auto; padding: .5rem .9rem 1.5rem; }
 .canceladas h2 { font-size: 1rem; font-weight: 700; }
@@ -203,9 +204,10 @@ a, button, label { touch-action: manipulation; }
 @media (hover: hover) { .dias-tablero a:hover { background: var(--papel); } }
 .semana .ocupado { margin: 1px; padding: .1rem 0; line-height: 1.08; border-radius: 6px; text-align: center; }
 .semana .ocupado strong { font-size: .68rem; font-weight: 700; font-stretch: 62%; }
-.semana .ocupado .rango, .semana .ocupado .palabra { display: none; }
+.semana .ocupado :is(.rango, .palabra, .precio-corto) { display: none; }
 .semana .ocupado .cobro { margin-top: 0; font-size: .68rem; font-stretch: 62%; white-space: nowrap; }
 .semana .ocupado.corto { padding-inline: .15rem; }
+.semana .ocupado.corto .pago { margin: 0; }
 .semana .hueco.apuntado::after { inset-inline: 1px; border-radius: 6px; font-size: .72rem; font-stretch: 62%; }
 
 @media (max-width: 47.99rem) {
