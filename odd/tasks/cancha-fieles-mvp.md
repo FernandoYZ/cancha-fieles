@@ -21,6 +21,7 @@ Supuestos (no confirmados): horario de 6:00 a 24:00; noche desde las 18:00, seg�
 - [x] T4 Rediseño visual sin aspecto de hoja de cálculo (S1, S6), inline
 
 ## Log
+- L6 (2026-12-27) Pedido: "Pero, tampoco tanto JAJA, se pierde, no se ve cuál es la cancha 1, 2 o 3 JAJA". Se agrega un color por cancha.
 - L5 (2026-12-27) Pedido: "Me gusta bastante, el cliente me dice que está mejor, solo que mejor sea un fondo blanco en vez de que tenga una forma de una cancha, lo demás si está bien". Reabre y cierra T4.
 - L4 (2026-12-27) Pedido: "Bro, ¿puedes mejorar el diseño sin que parezca un Excel? La funcionalidad muy buena, la UX y la UI puede mejorar". Evidencia: 35 pruebas y recorrido en Chromium 23/23, revisado a 320, 360, 768 y 1366 px.
 - L3 (2026-12-27) Evidencia: 35 pruebas (10 unitarias, 25 HTTP) y clippy sin avisos; recorrido en Chromium 22/22 (celular 360 px, tablet, laptop 1366 px y sin JavaScript). Las pruebas se escribieron después del código: proyecto nuevo, sin comportamiento previo que fijar. No probado en un teléfono físico ni en Safari. RDD desactivado por el usuario: sin revisión nativa.

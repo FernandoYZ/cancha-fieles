@@ -16,15 +16,13 @@
   --tinta-2: #4d5f55;
   --linea-hora: #e9eee7;
   --noche-fondo: #eef2fa;
-  --ocupado: #2d7a4a;
-  --ocupado-fuerte: #22623a;
   --marca: #ffd23f;
   --marca-fuerte: #f2bd12;
   --suave: #e4ece2;
   --peligro: #b3261e;
 
   --eje: 2.9rem;
-  --titulos: 3.1rem;
+  --titulos: 3.6rem;
   --fila: 1.8rem;
   --seguro-abajo: env(safe-area-inset-bottom, 0px);
 
@@ -33,6 +31,11 @@
   color-scheme: light;
   -webkit-text-size-adjust: 100%;
 }
+
+/* One color per court, always next to its name. White text reads on all of them. */
+.color-1 { --cancha: #2a7547; --cancha-fuerte: #1d5833; --cancha-suave: #e2f1e7; }
+.color-2 { --cancha: #2360a5; --cancha-fuerte: #184a83; --cancha-suave: #e3edf9; }
+.color-3 { --cancha: #b04a14; --cancha-fuerte: #8a370c; --cancha-suave: #fbe9df; }
 
 * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
 html, body { height: 100%; margin: 0; }
@@ -113,24 +116,27 @@ a, button, label { touch-action: manipulation; }
 }
 
 .tablero { flex: 1 1 0; min-width: 0; }
-.titulos { position: sticky; top: 0; z-index: 3; height: var(--titulos); padding-top: .35rem; background: var(--fondo); text-align: center; line-height: 1.2; }
-.titulos h2 { font-size: 1.02rem; font-weight: 750; }
-.titulos p { color: var(--tinta-2); font-size: .82rem; font-stretch: 92%; }
+.titulos { position: sticky; top: 0; z-index: 3; height: var(--titulos); display: flex; flex-direction: column; background: var(--fondo); text-align: center; line-height: 1.2; }
+.titulos h2 { padding: .4rem 0 0; border-radius: 10px 10px 0 0; background: var(--cancha); color: #fff; font-size: 1.08rem; font-weight: 800; }
+.titulos p { flex: 1; background: var(--cancha); color: #fff; font-size: .82rem; font-stretch: 92%; }
 
 /* White sheet with one faint line per hour; the night is slightly tinted. */
 .horario-cancha {
   position: relative; display: grid; grid-template-columns: repeat(var(--carriles), minmax(0, 1fr));
-  height: calc(var(--fila) * var(--intervalos)); border-radius: 10px; overflow: clip;
+  height: calc(var(--fila) * var(--intervalos)); border-radius: 0 0 10px 10px; overflow: clip;
   background:
     repeating-linear-gradient(transparent 0 calc(var(--fila) * 2 - 1px), var(--linea-hora) 0 calc(var(--fila) * 2)),
     linear-gradient(var(--papel) calc(var(--fila) * var(--noche)), var(--noche-fondo) 0);
 }
 
+/* Frame in the color of the court. */
+.horario-cancha::after { content: ""; position: absolute; inset: 0; z-index: 2; border: 2px solid var(--cancha); border-top: 0; border-radius: inherit; pointer-events: none; }
+
 .carril { position: relative; z-index: 1; display: grid; grid-auto-rows: var(--fila); min-width: 0; }
 .carril + .carril { box-shadow: -1px 0 var(--linea-hora); }
 .carril.pasado { background: rgb(226 231 223 / .55); }
 
-.hueco { position: relative; display: block; min-width: 0; color: var(--ocupado-fuerte); }
+.hueco { position: relative; display: block; min-width: 0; color: var(--cancha-fuerte); }
 .hueco span {
   position: sticky; top: calc(var(--titulos) + .3rem); display: block; padding: .3rem .3rem .3rem .8rem;
   font-size: .88rem; font-weight: 600; font-stretch: 88%; line-height: 1.2; pointer-events: none;
@@ -144,12 +150,12 @@ a, button, label { touch-action: manipulation; }
 
 .ocupado {
   margin: 1px 3px; padding: .3rem .5rem; min-width: 0; overflow: hidden; border-radius: 8px;
-  background: var(--ocupado); color: #fff; line-height: 1.15;
+  background: var(--cancha); color: #fff; line-height: 1.15;
 }
 .ocupado strong { display: block; font-size: .95rem; font-weight: 750; font-stretch: 86%; overflow-wrap: anywhere; }
 .ocupado span { display: block; margin-top: .12rem; font-size: .82rem; font-stretch: 80%; }
-.ocupado:active { background: var(--ocupado-fuerte); }
-@media (hover: hover) { .ocupado:hover { background: var(--ocupado-fuerte); } }
+.ocupado:active { background: var(--cancha-fuerte); }
+@media (hover: hover) { .ocupado:hover { background: var(--cancha-fuerte); } }
 .pasado .ocupado { background: #66776c; }
 
 .linea-ahora {
@@ -158,14 +164,15 @@ a, button, label { touch-action: manipulation; }
 }
 
 /* Week: one court per screen on phones (swipe sideways), all three on a laptop. */
-.semana { --titulos: 4.1rem; --fila: max(1.45rem, calc((100dvh - 10.5rem) / var(--intervalos))); }
+.semana { --titulos: 4.7rem; --fila: max(1.45rem, calc((100dvh - 11.1rem) / var(--intervalos))); }
 .semana .rejilla { scroll-snap-type: x proximity; scroll-padding-left: var(--eje); }
 .semana .lienzo {
   --tablero: min(calc(100vw - var(--eje) - 1.4rem), 20rem);
   width: max(100%, calc(var(--eje) + var(--canchas) * (var(--tablero) + .4rem)));
 }
 .semana .tablero { scroll-snap-align: start; }
-.dias-tablero { display: grid; grid-template-columns: repeat(var(--carriles), minmax(0, 1fr)); margin-top: .1rem; }
+.semana .titulos h2 { padding: .3rem 0; }
+.dias-tablero { flex: 1; align-items: center; border: solid var(--cancha); border-width: 0 2px; background: var(--cancha-suave); display: grid; grid-template-columns: repeat(var(--carriles), minmax(0, 1fr)); }
 .dias-tablero a { padding: .15rem 0 .2rem; border-radius: 8px; color: var(--tinta-2); font-size: .8rem; font-stretch: 85%; line-height: 1.1; }
 .dias-tablero strong { display: block; color: var(--tinta); font-size: .98rem; font-variant-numeric: tabular-nums; }
 .dias-tablero .es-hoy { background: var(--marca); color: var(--tinta); }
@@ -250,7 +257,8 @@ a, button, label { touch-action: manipulation; }
 .opciones span {
   display: grid; place-items: center; min-height: 3rem; border: 1.5px solid var(--linea); border-radius: 10px;
 }
-.opciones input:checked + span { background: var(--suave); border-color: var(--tinta); box-shadow: inset 0 0 0 1px var(--tinta); color: var(--tinta); font-weight: 700; }
+.opciones span { border-color: var(--cancha); color: var(--cancha-fuerte); font-weight: 600; }
+.opciones input:checked + span { background: var(--cancha); color: #fff; font-weight: 750; }
 .opciones input:focus-visible + span { outline: 3px solid var(--marca); outline-offset: 2px; }
 
 .repeticion { padding: .35rem 0; border-block: 1px solid var(--linea); }
@@ -330,8 +338,8 @@ html[data-dir]::view-transition-new(rejilla) { animation: entrar .2s ease-out bo
   .dias { width: 24rem; }
   .flecha:hover, .dia-tira:not([aria-current]):hover { background: var(--papel); }
   .rejilla { grid-area: 2 / 1 / 3 / 3; }
-  .lienzo { gap: .9rem; padding-right: 1.25rem; }
-  .eje { margin-right: -.9rem; }
+  .lienzo { gap: 1.25rem; padding-right: 1.25rem; }
+  .eje { margin-right: -1.25rem; }
   .dia .lienzo { max-width: 70rem; margin-inline: auto; }
   .semana .ocupado strong { font-size: .84rem; font-stretch: 68%; }
 

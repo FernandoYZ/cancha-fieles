@@ -23,7 +23,8 @@
 
 ## Interfaz
 
-- **Fondo blanco, sin celdas.** Solo una línea tenue por hora, la noche con un tinte leve y las separaciones como tarjetas verdes. Antes cada cancha se dibujaba como una cancha de fútbol; el cliente prefirió el fondo blanco.
+- **Fondo blanco, sin celdas.** Solo una línea tenue por hora, la noche con un tinte leve y las separaciones como tarjetas de color. Antes cada cancha se dibujaba como una cancha de fútbol; el cliente prefirió el fondo blanco.
+- **Un color por cancha** (verde, azul, naranja) en la franja con su nombre, el marco, sus separaciones y el formulario. El nombre siempre acompaña al color.
 - **El tiempo libre es un solo enlace por tramo**, no uno por cada media hora. `app.js` convierte el punto tocado en la hora de inicio; sin JavaScript se propone el comienzo del tramo.
 - **En el celular, la vista y "Separar" están abajo**, al alcance del pulgar. La fecha ocupa el lugar del nombre del sistema, que queda en el ícono.
 

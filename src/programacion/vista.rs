@@ -172,7 +172,7 @@ fn tablero(p: &Programa, cancha: &Cancha) -> Markup {
         }
     };
     html! {
-        section.tablero aria-label=(cancha.nombre) style={ "--carriles:" (dias.len()) } {
+        section class={ "tablero " (cancha.color()) } aria-label=(cancha.nombre) style={ "--carriles:" (dias.len()) } {
             div.titulos {
                 h2 { (cancha.nombre) }
                 @match p.vista {

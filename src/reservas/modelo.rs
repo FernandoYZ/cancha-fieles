@@ -6,6 +6,14 @@ pub struct Cancha {
     pub nombre: String,
 }
 
+impl Cancha {
+    /// CSS class with the color that identifies the court on every screen.
+    /// It depends on the id, so it stays the same if another court is closed.
+    pub(crate) fn color(&self) -> String {
+        format!("color-{}", (self.id - 1).rem_euclid(3) + 1)
+    }
+}
+
 /// A stored booking, active or cancelled.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Reserva {

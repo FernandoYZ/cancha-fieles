@@ -69,7 +69,7 @@ pub(super) fn formulario(
                 legend { "Cancha" }
                 div.opciones {
                     @for c in canchas {
-                        label {
+                        label class=(c.color()) {
                             input type="radio" name="cancha_id" value=(c.id)
                                 checked[f.cancha_id == c.id.to_string()];
                             span { (c.nombre) }
