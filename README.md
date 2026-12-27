@@ -1,4 +1,4 @@
-# Cancha Fieles
+# Cancha de los Fieles
 
 Sistema web local para separar horarios en tres canchas. Un solo programa, una base SQLite, sin internet ni servicios externos. Se usa desde la laptop donde corre y desde cualquier celular conectado al mismo Wi-Fi.
 

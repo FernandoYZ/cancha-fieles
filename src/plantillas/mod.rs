@@ -6,7 +6,10 @@ use maud::{DOCTYPE, Markup, html};
 
 use crate::assets;
 
-pub(crate) const NOMBRE: &str = "Cancha Fieles";
+/// Name of the business, as its customers know it.
+pub(crate) const NOMBRE: &str = "Cancha de los Fieles";
+/// Fits under the icon on a phone. `manifest.json` repeats both names.
+const NOMBRE_CORTO: &str = "Los Fieles";
 
 /// - 422 and 409 bring the form back with its errors, other errors a notice:
 ///   all of them are swapped in.
@@ -29,7 +32,7 @@ pub(crate) fn documento(titulo: &str, contenido: Markup) -> Markup {
                 meta name="mobile-web-app-capable" content="yes";
                 meta name="apple-mobile-web-app-capable" content="yes";
                 meta name="apple-mobile-web-app-status-bar-style" content="default";
-                meta name="apple-mobile-web-app-title" content=(NOMBRE);
+                meta name="apple-mobile-web-app-title" content=(NOMBRE_CORTO);
                 meta name="htmx-config" content=(HTMX_CONFIG);
                 title { (titulo) " | " (NOMBRE) }
                 link rel="icon" href=(assets::url("images/icono-192.png")) type="image/png";

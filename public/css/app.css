@@ -1,4 +1,4 @@
-/* Cancha Fieles. Plain CSS, no build step. */
+/* Cancha de los Fieles. Plain CSS, no build step. */
 
 @font-face {
   font-family: Archivo;
@@ -322,20 +322,20 @@ html[data-dir]::view-transition-new(rejilla) { animation: entrar .2s ease-out bo
 @keyframes salir { to { opacity: 0; transform: translateX(calc(var(--paso) * -1)); } }
 @keyframes entrar { from { opacity: 0; transform: translateX(var(--paso)); } }
 
-@media (min-width: 56rem) {
+@media (min-width: 64rem) {
   #programa { grid-template: auto minmax(0, 1fr) / minmax(0, 1fr) auto; }
   .cabecera { display: flex; gap: 1.25rem; padding: .8rem 1.25rem .6rem; }
   .cabecera h1 {
-    position: static; width: auto; height: auto; overflow: visible; clip-path: none;
+    position: static; flex: none; width: auto; height: auto; overflow: visible; clip-path: none;
     padding-right: 1.25rem; border-right: 1px solid var(--linea); font-size: 1rem; font-weight: 750; line-height: 2.2rem;
   }
   .semana .cabecera { column-gap: 1.25rem; }
-  .titulo { min-width: 13.5rem; }
+  .titulo { min-width: 12rem; }
   .titulo strong { font-size: 1.5rem; }
   .fechas, .semana .fechas { order: 1; margin: 0; }
   .semana .hoy { padding-inline: 1rem; }
   .hoy { order: 2; }
-  .dias { width: 24rem; }
+  .dias { width: 22rem; }
   .flecha:hover, .dia-tira:not([aria-current]):hover { background: var(--papel); }
   .rejilla { grid-area: 2 / 1 / 3 / 3; }
   .lienzo { gap: 1.25rem; padding-right: 1.25rem; }
@@ -355,6 +355,14 @@ html[data-dir]::view-transition-new(rejilla) { animation: entrar .2s ease-out bo
   }
   #panel[open] { opacity: 1; }
   @starting-style { #panel[open] { opacity: 0; transform: translateY(16px); } }
+}
+
+/* Small laptops: the days take a second row, under the name and the actions. */
+@media (min-width: 64rem) and (max-width: 83.99rem) {
+  .dia .cabecera { grid-area: 1 / 1 / 2 / 3; flex-wrap: wrap; row-gap: .4rem; }
+  .dia .fechas { order: 3; flex: 0 0 100%; justify-content: center; }
+  .dia .dias { flex: 0 1 40rem; }
+  .dia .barra { align-self: start; margin-top: .8rem; }
 }
 
 @media (prefers-reduced-motion: reduce) {

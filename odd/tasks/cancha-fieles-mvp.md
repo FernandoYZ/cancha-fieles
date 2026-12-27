@@ -21,6 +21,7 @@ Supuestos (no confirmados): horario de 6:00 a 24:00; noche desde las 18:00, seg�
 - [x] T4 Rediseño visual sin aspecto de hoja de cálculo (S1, S6), inline
 
 ## Log
+- L7 (2026-12-27) "en si el negocio se llama Cancha de los Fieles"; "sí, cámbialo así". Nombre visible "Cancha de los Fieles", ícono "Los Fieles"; el proyecto sigue como `cancha-fieles`.
 - L6 (2026-12-27) Pedido: "Pero, tampoco tanto JAJA, se pierde, no se ve cuál es la cancha 1, 2 o 3 JAJA". Se agrega un color por cancha.
 - L5 (2026-12-27) Pedido: "Me gusta bastante, el cliente me dice que está mejor, solo que mejor sea un fondo blanco en vez de que tenga una forma de una cancha, lo demás si está bien". Reabre y cierra T4.
 - L4 (2026-12-27) Pedido: "Bro, ¿puedes mejorar el diseño sin que parezca un Excel? La funcionalidad muy buena, la UX y la UI puede mejorar". Evidencia: 35 pruebas y recorrido en Chromium 23/23, revisado a 320, 360, 768 y 1366 px.
