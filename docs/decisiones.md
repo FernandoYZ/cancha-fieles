@@ -23,7 +23,7 @@
 
 ## Interfaz
 
-- **Cada cancha se dibuja como una cancha, no como una tabla.** Las franjas del césped marcan las horas, el césped oscuro la noche y las tarjetas blancas las separaciones.
+- **Fondo blanco, sin celdas.** Solo una línea tenue por hora, la noche con un tinte leve y las separaciones como tarjetas verdes. Antes cada cancha se dibujaba como una cancha de fútbol; el cliente prefirió el fondo blanco.
 - **El tiempo libre es un solo enlace por tramo**, no uno por cada media hora. `app.js` convierte el punto tocado en la hora de inicio; sin JavaScript se propone el comienzo del tramo.
 - **En el celular, la vista y "Separar" están abajo**, al alcance del pulgar. La fecha ocupa el lugar del nombre del sistema, que queda en el ícono.
 

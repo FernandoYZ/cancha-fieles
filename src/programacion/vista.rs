@@ -11,7 +11,7 @@ use crate::{
 /// The whole schedule screen. Every navigation replaces this element.
 pub(super) fn programa(p: &Programa) -> Markup {
     let direccion = url(p.vista, p.fecha);
-    // `--noche`: slots between opening and night, where the grass turns dark.
+    // `--noche`: slots between opening and night, where the background is tinted.
     let medidas = format!(
         "--canchas:{};--intervalos:{};--noche:{}",
         p.canchas.len(),
@@ -162,7 +162,7 @@ fn eje() -> Markup {
     }
 }
 
-/// One court, drawn as its pitch: one lane for the day, or seven for the week.
+/// One court: one lane for the day, or seven for the week.
 fn tablero(p: &Programa, cancha: &Cancha) -> Markup {
     let dias: Vec<NaiveDate> = match p.vista {
         Vista::Dia => vec![p.fecha],
@@ -180,7 +180,7 @@ fn tablero(p: &Programa, cancha: &Cancha) -> Markup {
                     Vista::Semana => (dias_del_tablero(p, &dias)),
                 }
             }
-            div.cesped {
+            div.horario-cancha {
                 @for dia in dias { (carril(p, cancha, dia)) }
             }
         }
@@ -217,7 +217,7 @@ fn dias_del_tablero(p: &Programa, dias: &[NaiveDate]) -> Markup {
     }
 }
 
-/// One court on one date: bookings as cards, free time as stretches of grass.
+/// One court on one date: bookings as cards, free time as open stretches.
 fn carril(p: &Programa, cancha: &Cancha, dia: NaiveDate) -> Markup {
     let reservas: Vec<&Reserva> = p
         .reservas

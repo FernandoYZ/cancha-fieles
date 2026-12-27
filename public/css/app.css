@@ -14,9 +14,10 @@
   --linea: #d5dcd2;
   --tinta: #10231a;
   --tinta-2: #4d5f55;
-  /* Mown stripes: one tone per hour. */
-  --pasto: #2d7a4a;
-  --pasto-corte: #348552;
+  --linea-hora: #e9eee7;
+  --noche-fondo: #eef2fa;
+  --ocupado: #2d7a4a;
+  --ocupado-fuerte: #22623a;
   --marca: #ffd23f;
   --marca-fuerte: #f2bd12;
   --suave: #e4ece2;
@@ -116,35 +117,20 @@ a, button, label { touch-action: manipulation; }
 .titulos h2 { font-size: 1.02rem; font-weight: 750; }
 .titulos p { color: var(--tinta-2); font-size: .82rem; font-stretch: 92%; }
 
-/* The pitch. Stripes are the hours, so no lines are needed to read them. */
-.cesped {
+/* White sheet with one faint line per hour; the night is slightly tinted. */
+.horario-cancha {
   position: relative; display: grid; grid-template-columns: repeat(var(--carriles), minmax(0, 1fr));
   height: calc(var(--fila) * var(--intervalos)); border-radius: 10px; overflow: clip;
   background:
-    linear-gradient(transparent calc(var(--fila) * var(--noche)), rgb(9 26 58 / .5) 0),
-    repeating-linear-gradient(var(--pasto) 0 calc(var(--fila) * 2), var(--pasto-corte) 0 calc(var(--fila) * 4));
-}
-/* Chalk: touchline, halfway line, centre circle and both areas. */
-.cesped::before, .cesped::after { content: ""; position: absolute; pointer-events: none; }
-.cesped::before {
-  --area: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 40' preserveAspectRatio='none'%3E%3Cpath d='M1 -2V39H99V-2M28 -2V16H72V-2' fill='none' stroke='white' stroke-width='2' vector-effect='non-scaling-stroke'/%3E%3C/svg%3E");
-  --area-abajo: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 40' preserveAspectRatio='none'%3E%3Cpath d='M1 42V1H99V42M28 42V24H72V42' fill='none' stroke='white' stroke-width='2' vector-effect='non-scaling-stroke'/%3E%3C/svg%3E");
-  inset: 5px; border: 2px solid #fff; border-radius: 3px; opacity: .32;
-  background:
-    var(--area) top / 58% 5.5rem no-repeat,
-    var(--area-abajo) bottom / 58% 5.5rem no-repeat,
-    linear-gradient(#fff, #fff) center / 100% 2px no-repeat;
-}
-.cesped::after {
-  top: 50%; left: 50%; width: min(62%, 11rem); aspect-ratio: 1; translate: -50% -50%;
-  border: 2px solid #fff; border-radius: 50%; opacity: .32;
+    repeating-linear-gradient(transparent 0 calc(var(--fila) * 2 - 1px), var(--linea-hora) 0 calc(var(--fila) * 2)),
+    linear-gradient(var(--papel) calc(var(--fila) * var(--noche)), var(--noche-fondo) 0);
 }
 
 .carril { position: relative; z-index: 1; display: grid; grid-auto-rows: var(--fila); min-width: 0; }
-.carril + .carril { box-shadow: -1px 0 rgb(255 255 255 / .2); }
-.carril.pasado { background: rgb(241 244 238 / .42); }
+.carril + .carril { box-shadow: -1px 0 var(--linea-hora); }
+.carril.pasado { background: rgb(226 231 223 / .55); }
 
-.hueco { position: relative; display: block; min-width: 0; color: #fff; }
+.hueco { position: relative; display: block; min-width: 0; color: var(--ocupado-fuerte); }
 .hueco span {
   position: sticky; top: calc(var(--titulos) + .3rem); display: block; padding: .3rem .3rem .3rem .8rem;
   font-size: .88rem; font-weight: 600; font-stretch: 88%; line-height: 1.2; pointer-events: none;
@@ -158,14 +144,13 @@ a, button, label { touch-action: manipulation; }
 
 .ocupado {
   margin: 1px 3px; padding: .3rem .5rem; min-width: 0; overflow: hidden; border-radius: 8px;
-  background: var(--papel); color: var(--tinta); line-height: 1.15; box-shadow: 0 1px 3px rgb(5 30 15 / .35);
+  background: var(--ocupado); color: #fff; line-height: 1.15;
 }
 .ocupado strong { display: block; font-size: .95rem; font-weight: 750; font-stretch: 86%; overflow-wrap: anywhere; }
-.ocupado span { display: block; margin-top: .12rem; color: var(--tinta-2); font-size: .82rem; font-stretch: 80%; }
-.ocupado:active { background: var(--marca); }
-@media (hover: hover) { .ocupado:hover { background: #fff6d3; } }
-.pasado .ocupado { background: #f4f6f2; box-shadow: none; }
-.pasado .ocupado strong { color: var(--tinta-2); }
+.ocupado span { display: block; margin-top: .12rem; font-size: .82rem; font-stretch: 80%; }
+.ocupado:active { background: var(--ocupado-fuerte); }
+@media (hover: hover) { .ocupado:hover { background: var(--ocupado-fuerte); } }
+.pasado .ocupado { background: #66776c; }
 
 .linea-ahora {
   position: absolute; z-index: 2; inset: calc(var(--fila) * var(--minuto) / 30 - 1px) 0 auto; height: 3px;
