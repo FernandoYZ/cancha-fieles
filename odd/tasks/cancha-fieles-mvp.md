@@ -21,6 +21,7 @@ Supuestos (no confirmados): horario de 6:00 a 24:00; noche desde las 18:00, seg�
 - [x] T4 Rediseño visual sin aspecto de hoja de cálculo (S1, S6), inline
 
 ## Log
+- L8 (2026-12-27) Pedido: "hazlo" (cargar los grupos fijos del Excel). Cargados en `datos/canchas.db` (fuera de git): 36 series, 1872 separaciones, del 2026-12-28 al 2027-12-25, sin cruces. La fecha final (un año) es un supuesto por confirmar con el cliente, igual que los feriados y la "U" de 5:00 a 6:00 pm en la cancha 3.
 - L7 (2026-12-27) "en si el negocio se llama Cancha de los Fieles"; "sí, cámbialo así". Nombre visible "Cancha de los Fieles", ícono "Los Fieles"; el proyecto sigue como `cancha-fieles`.
 - L6 (2026-12-27) Pedido: "Pero, tampoco tanto JAJA, se pierde, no se ve cuál es la cancha 1, 2 o 3 JAJA". Se agrega un color por cancha.
 - L5 (2026-12-27) Pedido: "Me gusta bastante, el cliente me dice que está mejor, solo que mejor sea un fondo blanco en vez de que tenga una forma de una cancha, lo demás si está bien". Reabre y cierra T4.
