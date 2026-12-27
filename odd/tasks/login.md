@@ -13,3 +13,4 @@ Objetivo: entrar con usuario y clave, como en `cnsv-kiosco`. Rama `feat/login`; 
 ## Log
 - L1 (2026-12-27) "ahora toca agregar un login. Solo será usuarios y claves, como cnsv-kiosco".
 - Riesgo: ítem 2 (seguridad) e ítem 1 (migración aditiva de la base). Evidencia: 50 pruebas (16 unitarias, 34 HTTP); al quitar la protección fallan 4; la migración sobre una copia de la base real conserva las 1872 separaciones; recorrido en Chromium.
+- L2 (2026-12-27) "cuando termine la revisión, pásalo a main". Revisión independiente: S1-S4 cumplen, sin forma de saltarse el login. Un defecto menor corregido con prueba: cortar la conexión evitaba que el fallo se contara. Observación aceptada, igual que en el kiosco: salir borra la cookie del dispositivo, pero una copia de ella vale hasta que vence, cambia la clave o se reinicia el programa.

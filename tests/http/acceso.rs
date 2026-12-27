@@ -218,3 +218,16 @@ async fn la_clave_se_guarda_cifrada_y_debe_tener_ocho_caracteres() {
     assert!(consola::guardar(&app.db, " ", CLAVE).await.is_err());
     assert_eq!(app.valor::<i64>("SELECT COUNT(*) FROM usuario").await, 1);
 }
+
+#[tokio::test]
+async fn cortar_la_conexion_no_evita_que_el_fallo_se_cuente() {
+    let app = sin_sesion().await;
+    for _ in 0..5 {
+        // Dropping the request is what the server does when the client leaves.
+        let intento = app.ingresar(USUARIO, "equivocada");
+        let r = tokio::time::timeout(std::time::Duration::from_millis(1), intento).await;
+        assert!(r.is_err(), "the attempt must be cut before it ends");
+    }
+    let r = app.ingresar(USUARIO, CLAVE).await;
+    assert_eq!(r.estado, StatusCode::TOO_MANY_REQUESTS);
+}

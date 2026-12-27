@@ -49,6 +49,14 @@ pub(crate) async fn ingresar(
     Form(ingreso): Form<Ingreso>,
 ) -> Result<Response, AppError> {
     let ip = conexion.map_or(IpAddr::V4(Ipv4Addr::UNSPECIFIED), |c| c.0.0.ip());
+    // A task of its own: if the client disconnects, the request is dropped but
+    // the attempt still ends, is counted and keeps its turn.
+    tokio::spawn(intentar(state, ip, ingreso))
+        .await
+        .map_err(|e| AppError::Base(e.to_string()))?
+}
+
+async fn intentar(state: AppState, ip: IpAddr, ingreso: Ingreso) -> Result<Response, AppError> {
     let nombre = ingreso.usuario.trim().to_owned();
 
     // Held until the result is recorded.
