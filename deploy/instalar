@@ -1,0 +1,87 @@
+#!/bin/bash
+# Runs on the server as root, from the folder uploaded by `desplegar`.
+# Installs the system the first time and updates it afterwards. An existing
+# database is never replaced, and other sites are left alone.
+set -euo pipefail
+
+readonly DIR=/opt/cancha-fieles
+readonly BIN=$DIR/cancha-fieles
+readonly SERVICIO=cancha-fieles
+readonly PUERTO=3300
+readonly DOMINIO=cancha-fieles.fernandoyovera.com
+readonly SITIO=/etc/nginx/sites-available/cancha-fieles
+readonly ENLACE=/etc/nginx/sites-enabled/cancha-fieles
+
+decir() { echo "instalar: $*"; }
+morir() { echo "instalar: $*" >&2; exit 1; }
+
+[[ $EUID -eq 0 ]] || morir "hace falta sudo"
+cd "$(dirname "$0")"
+[[ -f /etc/nginx/snippets/proxy-app.conf ]] || morir "falta snippets/proxy-app.conf en Nginx; ¿es este el servidor correcto?"
+if [[ ! -f $BIN ]] && ss -Hltn "sport = :$PUERTO" | grep -q .; then
+	morir "el puerto $PUERTO ya lo usa otro programa"
+fi
+
+responde() { # URL [curl options]
+	for _ in $(seq 1 15); do
+		curl -fsS --max-time 2 "${@:2}" "$1" >/dev/null 2>&1 && return 0
+		sleep 1
+	done
+	return 1
+}
+
+# ---- User and folders: the program can only write in datos/ ----
+id canchas >/dev/null 2>&1 || useradd --system --home "$DIR" --shell /usr/sbin/nologin canchas
+install -d -o root -g root -m 755 "$DIR"
+install -d -o canchas -g canchas -m 700 "$DIR/datos"
+
+if [[ -f canchas.db && ! -e $DIR/datos/canchas.db ]]; then
+	install -o canchas -g canchas -m 600 canchas.db "$DIR/datos/canchas.db"
+	decir "base de datos inicial copiada"
+fi
+
+# ---- Program and service ----
+install -o root -g root -m 755 cancha-usuario /usr/local/sbin/cancha-usuario
+install -o root -g root -m 644 cancha-fieles.service /etc/systemd/system/$SERVICIO.service
+systemctl daemon-reload
+
+poner() { # Atomic: the program is never missing or half copied.
+	install -o root -g root -m 755 "$1" "$BIN.nuevo"
+	mv -f "$BIN.nuevo" "$BIN"
+	systemctl restart $SERVICIO || true
+}
+[[ ! -f $BIN ]] || cp -p "$BIN" "$BIN.anterior"
+systemctl enable --quiet $SERVICIO
+poner cancha-fieles
+if ! responde "http://127.0.0.1:$PUERTO/salud"; then
+	journalctl -u $SERVICIO -n 15 --no-pager >&2 || true
+	[[ -f $BIN.anterior ]] || morir "el programa no responde"
+	poner "$BIN.anterior"
+	responde "http://127.0.0.1:$PUERTO/salud" && morir "la versión nueva no responde; quedó la anterior"
+	morir "no responde ni la versión nueva ni la anterior (ver «Volver atrás» en deploy/README.md)"
+fi
+decir "programa en marcha"
+
+# ---- Nginx ----
+if [[ -L $ENLACE ]] && cmp -s nginx-cancha-fieles "$SITIO"; then
+	decir "Nginx sin cambios"
+else
+	respaldo=
+	if [[ -f $SITIO ]]; then
+		respaldo=$SITIO.bak-$(date +%Y%m%d-%H%M%S)
+		cp -p "$SITIO" "$respaldo"
+	fi
+	install -o root -g root -m 644 nginx-cancha-fieles "$SITIO"
+	ln -sfn "$SITIO" "$ENLACE"
+	# -k: only Cloudflare trusts the certificate of the server.
+	if nginx -t && systemctl reload nginx \
+		&& responde "https://$DOMINIO/salud" -k --resolve "$DOMINIO:443:127.0.0.1"; then
+		decir "Nginx publica https://$DOMINIO"
+	else
+		if [[ -n $respaldo ]]; then cp -p "$respaldo" "$SITIO"; else rm -f "$ENLACE" "$SITIO"; fi
+		if nginx -t 2>/dev/null; then systemctl reload nginx; fi
+		morir "Nginx no aceptó el sitio; se restauró la configuración previa"
+	fi
+fi
+
+decir "usuarios: $(cancha-usuario listar | tr '\n' ' ')"

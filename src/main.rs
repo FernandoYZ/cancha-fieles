@@ -80,7 +80,7 @@ async fn run() -> Result<(), StartupError> {
     axum::serve(
         listener,
         // Address of each device, for the limit of failed logins.
-        app::router(AppState::new(db.clone(), tiempo::ahora))
+        app::router(AppState::new(db.clone(), tiempo::ahora, config.conexion))
             .into_make_service_with_connect_info::<SocketAddr>(),
     )
     .with_graceful_shutdown(senal_de_apagado())

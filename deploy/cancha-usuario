@@ -1,0 +1,3 @@
+#!/bin/bash
+# Users of the published system: sudo cancha-usuario listar|guardar|quitar [NOMBRE]
+cd /opt/cancha-fieles && exec runuser -u canchas -- ./cancha-fieles usuario "$@"

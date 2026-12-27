@@ -1,5 +1,5 @@
 use std::{
-    net::{IpAddr, Ipv4Addr, SocketAddr},
+    net::{IpAddr, SocketAddr},
     time::Instant,
 };
 
@@ -12,7 +12,7 @@ use axum::{
 use maud::{Markup, html};
 use serde::Deserialize;
 
-use super::{clave, cookie, repositorio, repositorio::Usuario, sesion, usuario_actual};
+use super::{clave, repositorio, repositorio::Usuario, sesion, usuario_actual};
 use crate::{
     app::AppState,
     assets,
@@ -46,9 +46,10 @@ pub(crate) async fn mostrar(
 pub(crate) async fn ingresar(
     State(state): State<AppState>,
     conexion: Option<Extension<ConnectInfo<SocketAddr>>>,
+    cabeceras: HeaderMap,
     Form(ingreso): Form<Ingreso>,
 ) -> Result<Response, AppError> {
-    let ip = conexion.map_or(IpAddr::V4(Ipv4Addr::UNSPECIFIED), |c| c.0.0.ip());
+    let ip = state.acceso.ip(conexion.map(|c| c.0.0), &cabeceras);
     // A task of its own: if the client disconnects, the request is dropped but
     // the attempt still ends, is counted and keeps its turn.
     tokio::spawn(intentar(state, ip, ingreso))
@@ -93,7 +94,7 @@ async fn intentar(state: AppState, ip: IpAddr, ingreso: Ingreso) -> Result<Respo
     Ok((
         [(
             header::SET_COOKIE,
-            cookie(&token, sesion::DURACION_SEGUNDOS),
+            state.acceso.cookie(&token, sesion::DURACION_SEGUNDOS),
         )],
         Redirect::to("/"),
     )
@@ -101,9 +102,9 @@ async fn intentar(state: AppState, ip: IpAddr, ingreso: Ingreso) -> Result<Respo
 }
 
 /// `POST /logout`
-pub(crate) async fn salir() -> Response {
+pub(crate) async fn salir(State(state): State<AppState>) -> Response {
     (
-        [(header::SET_COOKIE, cookie("", 0))],
+        [(header::SET_COOKIE, state.acceso.cookie("", 0))],
         Redirect::to("/login"),
     )
         .into_response()

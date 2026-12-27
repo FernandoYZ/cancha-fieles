@@ -40,7 +40,7 @@ Se administran desde la terminal de la laptop, en la carpeta del proyecto. Se pu
 - Cambiar la clave de un usuario, o quitarlo, cierra sus sesiones en el momento.
 - Cinco intentos fallidos bloquean ese dispositivo por 15 minutos.
 
-**Seguridad:** el sistema usa `http`, así que las claves viajan sin cifrar por el Wi-Fi. Usa una red privada, no la de clientes, una clave que no se use en otro lado, y no publiques el puerto en internet.
+**Seguridad:** en la red local el sistema usa `http`, así que las claves viajan sin cifrar por el Wi-Fi. Usa una red privada, no la de clientes, una clave que no se use en otro lado, y no publiques el puerto en internet.
 
 ### Agregar al celular
 
@@ -53,6 +53,7 @@ Variables de entorno, todas opcionales:
 | Variable | Valor por defecto | Uso |
 |---|---|---|
 | `CANCHA_DIRECCION` | `0.0.0.0:3300` | `127.0.0.1:3300` limita el acceso a la laptop |
+| `CANCHA_PROXY` | `false` | `true` si se publica detrás de un proxy HTTPS en la misma máquina |
 | `CANCHA_BASE` | `datos/canchas.db` | Archivo SQLite |
 | `CANCHA_RESPALDOS` | `datos/respaldos` | Carpeta de copias |
 | `RUST_LOG` | `info` | Nivel de registro |
@@ -72,6 +73,10 @@ Para restaurar, detén el programa (Ctrl+C), mueve a otra carpeta `canchas.db`, 
 - Modificar cambia solo esa fecha. Cancelar permite elegir esa fecha, o esa y las siguientes.
 - Cancelar conserva el registro y libera el horario.
 - Si dos personas editan la misma separación, la segunda recibe un aviso y no pisa el cambio.
+
+## Publicar en internet
+
+En un VPS con HTTPS, con un solo comando: [deploy/README.md](deploy/README.md).
 
 ## Desarrollo
 

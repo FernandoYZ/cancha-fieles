@@ -14,6 +14,8 @@ mod intentos;
 mod repositorio;
 mod sesion;
 
+use std::net::{IpAddr, Ipv4Addr, SocketAddr};
+
 use axum::{
     extract::{Request, State},
     http::{HeaderMap, HeaderValue, StatusCode, header},
@@ -22,21 +24,54 @@ use axum::{
 };
 
 use self::{intentos::Intentos, repositorio::Usuario, sesion::Llave};
-use crate::{app::AppState, error::AppError};
+use crate::{app::AppState, config::Conexion, error::AppError};
 
 /// Login part of the shared state.
 #[derive(Debug, Clone)]
 pub struct Acceso {
+    conexion: Conexion,
     llave: Llave,
     intentos: Intentos,
 }
 
 impl Acceso {
-    pub(crate) fn nuevo() -> Self {
+    pub(crate) fn nuevo(conexion: Conexion) -> Self {
         Self {
+            conexion,
             llave: Llave::aleatoria(),
             intentos: Intentos::default(),
         }
+    }
+
+    /// `Set-Cookie` for the session; zero seconds deletes it.
+    fn cookie(&self, valor: &str, segundos: i64) -> HeaderValue {
+        let solo_https = match self.conexion {
+            Conexion::Directa => "",
+            Conexion::Proxy => "; Secure",
+        };
+        HeaderValue::try_from(format!(
+            "{}={valor}; Path=/; Max-Age={segundos}; HttpOnly; SameSite=Lax{solo_https}",
+            sesion::COOKIE
+        ))
+        .expect("the session token is ASCII")
+    }
+
+    /// Address of the device, for the limit of failed logins.
+    fn ip(&self, conexion: Option<SocketAddr>, cabeceras: &HeaderMap) -> IpAddr {
+        let reenviada = match self.conexion {
+            // Anyone on the network could write this header.
+            Conexion::Directa => None,
+            Conexion::Proxy => cabeceras
+                .get_all("x-forwarded-for")
+                .iter()
+                .filter_map(|v| v.to_str().ok())
+                .flat_map(|v| v.split(','))
+                .next_back()
+                .and_then(|ip| ip.trim().parse().ok()),
+        };
+        reenviada
+            .or(conexion.map(|c| c.ip()))
+            .unwrap_or(IpAddr::V4(Ipv4Addr::UNSPECIFIED))
     }
 }
 
@@ -87,14 +122,4 @@ fn leer_cookie<'a>(cabeceras: &'a HeaderMap, nombre: &str) -> Option<&'a str> {
             let (clave, valor) = par.trim().split_once('=')?;
             (clave == nombre).then_some(valor)
         })
-}
-
-/// `Set-Cookie` for the session; zero seconds deletes it. No `Secure`: the
-/// system is served over plain HTTP on the local network.
-fn cookie(valor: &str, segundos: i64) -> HeaderValue {
-    HeaderValue::try_from(format!(
-        "{}={valor}; Path=/; Max-Age={segundos}; HttpOnly; SameSite=Lax",
-        sesion::COOKIE
-    ))
-    .expect("the session token is ASCII")
 }

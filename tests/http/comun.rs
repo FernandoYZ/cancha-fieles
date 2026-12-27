@@ -8,6 +8,7 @@ use axum::{
 use cancha_fieles::{
     acceso::consola,
     app::{self, AppState},
+    config::Conexion,
 };
 use chrono::{DateTime, FixedOffset};
 use tokio_rusqlite::{Connection, rusqlite};
@@ -63,9 +64,13 @@ impl App {
     }
 
     pub async fn sin_sesion(db: Connection) -> Self {
+        Self::conectada(db, Conexion::Directa).await
+    }
+
+    pub async fn conectada(db: Connection, conexion: Conexion) -> Self {
         consola::guardar(&db, USUARIO, CLAVE).await.unwrap();
         Self {
-            router: app::router(AppState::new(db.clone(), reloj)),
+            router: app::router(AppState::new(db.clone(), reloj, conexion)),
             db,
             cookie: String::new(),
         }
@@ -73,8 +78,14 @@ impl App {
 
     /// POST of the login form, without HTMX.
     pub async fn ingresar(&self, usuario: &str, clave: &str) -> Respuesta {
+        self.ingresar_desde("", usuario, clave).await
+    }
+
+    /// `reenviada`: value of `X-Forwarded-For`.
+    pub async fn ingresar_desde(&self, reenviada: &str, usuario: &str, clave: &str) -> Respuesta {
         self.enviar(
             Request::post("/login")
+                .header("X-Forwarded-For", reenviada)
                 .header(header::CONTENT_TYPE, "application/x-www-form-urlencoded")
                 .body(Body::from(format!("usuario={usuario}&clave={clave}")))
                 .unwrap(),

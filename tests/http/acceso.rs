@@ -2,7 +2,7 @@ use axum::{
     body::Body,
     http::{Request, StatusCode},
 };
-use cancha_fieles::{acceso::consola, db};
+use cancha_fieles::{acceso::consola, config::Conexion, db};
 
 use crate::comun::{App, CLAVE, USUARIO, formulario};
 
@@ -229,5 +229,34 @@ async fn cortar_la_conexion_no_evita_que_el_fallo_se_cuente() {
         assert!(r.is_err(), "the attempt must be cut before it ends");
     }
     let r = app.ingresar(USUARIO, CLAVE).await;
+    assert_eq!(r.estado, StatusCode::TOO_MANY_REQUESTS);
+}
+
+#[tokio::test]
+async fn detras_del_proxy_cada_dispositivo_tiene_su_limite_y_la_cookie_exige_https() {
+    let db = db::en_memoria().await.unwrap();
+    let app = App::conectada(db, Conexion::Proxy).await;
+    for i in 0..5 {
+        // Only the last address counts: the client can invent the others.
+        let reenviada = format!("9.9.9.{i}, 181.0.0.1");
+        app.ingresar_desde(&reenviada, USUARIO, "equivocada").await;
+    }
+    let r = app.ingresar_desde("181.0.0.1", USUARIO, CLAVE).await;
+    assert_eq!(r.estado, StatusCode::TOO_MANY_REQUESTS);
+    let r = app.ingresar_desde("181.0.0.2", USUARIO, CLAVE).await;
+    assert_eq!(r.estado, StatusCode::SEE_OTHER);
+    assert!(r.cabecera("set-cookie").ends_with("; Secure"));
+    let r = app.post("/logout", "").await;
+    assert!(r.cabecera("set-cookie").ends_with("; Secure"));
+}
+
+#[tokio::test]
+async fn sin_proxy_la_direccion_reenviada_no_sirve_para_evitar_el_limite() {
+    let app = sin_sesion().await;
+    for i in 0..5 {
+        app.ingresar_desde(&format!("9.9.9.{i}"), USUARIO, "equivocada")
+            .await;
+    }
+    let r = app.ingresar_desde("9.9.9.9", USUARIO, CLAVE).await;
     assert_eq!(r.estado, StatusCode::TOO_MANY_REQUESTS);
 }

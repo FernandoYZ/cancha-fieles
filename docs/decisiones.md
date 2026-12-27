@@ -18,7 +18,7 @@
 | Permisos | `puede_editar` | Ninguno: todos pueden lo mismo |
 | Cambio de clave | Las sesiones siguen | Cierra las sesiones: el hash forma parte de la firma |
 | CSRF | Token en cada formulario | Cabecera `Origin` y cookie `SameSite=Lax` |
-| IP del límite de intentos | `X-Forwarded-For`, por el proxy | La de la conexión; no hay proxy y la cabecera se puede falsificar |
+| IP del límite de intentos | `X-Forwarded-For`, por el proxy | Igual con `CANCHA_PROXY=true`; en la red local, la de la conexión, porque la cabecera se puede falsificar |
 | Zona horaria | La del sistema operativo | Lima fija (UTC-5, sin horario de verano) |
 
 ## Modelo de datos

@@ -22,6 +22,7 @@ use tower_http::{
 use crate::{
     acceso::{self, Acceso},
     assets,
+    config::Conexion,
     error::{self, AppError},
     programacion, reservas,
 };
@@ -37,12 +38,12 @@ pub struct AppState {
 }
 
 impl AppState {
-    pub fn new(db: Connection, ahora: fn() -> DateTime<FixedOffset>) -> Self {
+    pub fn new(db: Connection, ahora: fn() -> DateTime<FixedOffset>, conexion: Conexion) -> Self {
         Self {
             db,
             ahora,
             arranque: chrono::Utc::now().timestamp_millis(),
-            acceso: Acceso::nuevo(),
+            acceso: Acceso::nuevo(conexion),
         }
     }
 }

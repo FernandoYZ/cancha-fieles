@@ -1,0 +1,36 @@
+#!/bin/bash
+# Publishes the system in one step, from this computer:
+#
+#   deploy/desplegar SERVER      (an address or alias known to ssh)
+#
+# Checks, builds, uploads and installs. The first time it also uploads a copy
+# of datos/canchas.db; afterwards the database of the server is the real one.
+set -euo pipefail
+cd "$(dirname "$0")/.."
+
+servidor=${1:-}
+[[ -n $servidor && $servidor != -* ]] || { echo "uso: deploy/desplegar SERVIDOR" >&2; exit 2; }
+[[ -z $(git status --porcelain) ]] || { echo "hay cambios sin commit" >&2; exit 1; }
+
+cargo test --locked --quiet
+cargo build --release --locked
+
+paquete=$(mktemp -d)
+remoto=
+limpiar() {
+	rm -rf -- "$paquete"
+	# shellcheck disable=SC2029 # the path was created by the server
+	[[ -z $remoto ]] || ssh "$servidor" "rm -rf -- '$remoto'" || true
+}
+trap limpiar EXIT
+
+cp target/release/cancha-fieles deploy/{instalar,cancha-usuario,cancha-fieles.service,nginx-cancha-fieles} "$paquete"
+if ! ssh "$servidor" "test -d /opt/cancha-fieles/datos" && [[ -f datos/canchas.db ]]; then
+	# Consistent copy, also while the local program is open.
+	sqlite3 datos/canchas.db "VACUUM INTO '$paquete/canchas.db'"
+fi
+
+remoto=$(ssh "$servidor" mktemp -d /tmp/cancha-fieles.XXXXXX)
+[[ $remoto =~ ^/tmp/cancha-fieles\.[A-Za-z0-9]+$ ]] || { remoto=; echo "respuesta inesperada del servidor" >&2; exit 1; }
+scp -q "$paquete"/* "$servidor:$remoto/"
+ssh -t "$servidor" "sudo bash '$remoto/instalar'"
