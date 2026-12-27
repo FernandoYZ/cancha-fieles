@@ -50,7 +50,7 @@ pub(crate) async fn mostrar(
 
 async fn cargar(state: &AppState, vista: Vista, fecha: NaiveDate) -> Result<Programa, AppError> {
     let ahora = (state.ahora)();
-    let (hoy, intervalo) = (ahora.date_naive(), tiempo::intervalo_actual(&ahora));
+    let (hoy, minuto) = (ahora.date_naive(), tiempo::minuto_actual(&ahora));
     let (desde, hasta) = match vista {
         Vista::Dia => (fecha, fecha),
         Vista::Semana => {
@@ -75,10 +75,10 @@ async fn cargar(state: &AppState, vista: Vista, fecha: NaiveDate) -> Result<Prog
         vista,
         fecha,
         hoy,
-        ahora: intervalo,
+        ahora: minuto,
         canchas,
         reservas,
-        revision: format!("{}-{cambios}-{hoy}-{intervalo}", state.arranque),
+        revision: format!("{}-{cambios}-{hoy}-{minuto}", state.arranque),
     })
 }
 

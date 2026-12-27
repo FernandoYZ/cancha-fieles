@@ -27,7 +27,7 @@ impl Vista {
         if movil { Self::Dia } else { Self::Semana }
     }
 
-    fn clave(self) -> &'static str {
+    pub(super) fn clave(self) -> &'static str {
         match self {
             Self::Dia => "dia",
             Self::Semana => "semana",
@@ -47,7 +47,7 @@ struct Programa {
     /// Selected day; the week view shows the week it belongs to.
     fecha: NaiveDate,
     hoy: NaiveDate,
-    /// Start of the slot in progress, minutes since midnight.
+    /// Current time, minutes since midnight.
     ahora: u16,
     canchas: Vec<Cancha>,
     /// Active bookings in view, by date, court and time.

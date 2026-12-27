@@ -159,17 +159,15 @@ pub(super) fn detalle(r: &Reserva, serie: Option<(i64, NaiveDate)>) -> Markup {
             @if r.estado == Estado::Cancelada {
                 p.alerta { "Esta separación está cancelada. El horario quedó libre." }
             }
-            dl.datos {
-                div { dt { "Cancha" } dd { (r.cancha) } }
-                div { dt { "Fecha" } dd { (tiempo::fecha_larga(r.fecha)) } }
-                div { dt { "Horario" } dd { (tiempo::rango(r.inicio, r.fin)) } }
-                @if let Some((_, ultima)) = serie.filter(|(cantidad, _)| *cantidad > 1) {
-                    div { dt { "Se repite" } dd { "Cada semana, hasta el " (tiempo::fecha_larga(ultima)) } }
-                }
-                @if !r.observaciones.is_empty() {
-                    div { dt { "Observaciones" } dd.texto { (r.observaciones) } }
-                }
+            div.cuando {
+                p.horario { (tiempo::rango(r.inicio, r.fin)) }
+                p.fecha { (tiempo::fecha_larga(r.fecha)) }
+                p.lugar { (r.cancha) ", " (tiempo::duracion(r.fin - r.inicio)) }
             }
+            @if let Some((_, ultima)) = serie.filter(|(cantidad, _)| *cantidad > 1) {
+                p.nota { "Se repite cada semana, hasta el " (tiempo::fecha_larga(ultima)) "." }
+            }
+            @if !r.observaciones.is_empty() { p.nota.texto { (r.observaciones) } }
             @if r.estado == Estado::Activa {
                 div.acciones {
                     a.boton.principal href={ "/reservas/" (r.id) "/editar" } { "Modificar" }

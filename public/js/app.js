@@ -97,16 +97,57 @@
   });
 
   // First load: start a little above the current time.
-  const ahora = document.querySelector('.eje .ahora');
-  if (ahora) porId('rejilla').scrollTop = ahora.offsetTop - 160;
+  const ahora = document.querySelector('.linea-ahora');
+  if (ahora) {
+    const r = porId('rejilla');
+    r.scrollTop = ahora.getBoundingClientRect().top - r.getBoundingClientRect().top - 200;
+  }
+
+  // A free stretch is one link; the point under the finger decides the start.
+  const INTERVALO = 30;
+  function horaEn(hueco, y) {
+    const { inicio, fin } = hueco.dataset;
+    const caja = hueco.getBoundingClientRect();
+    const total = (fin - inicio) / INTERVALO;
+    const fila = Math.floor(((y - caja.top) / caja.height) * total);
+    const desde = Math.min(Math.max(fila, 0), total - 1);
+    return { desde, alto: Math.min(2, total - desde), minutos: Number(inicio) + desde * INTERVALO };
+  }
+  function apuntar(e) {
+    const hueco = e.target.closest?.('a.hueco');
+    for (const otro of document.querySelectorAll('.apuntado')) {
+      if (otro !== hueco) otro.classList.remove('apuntado');
+    }
+    if (!hueco) return;
+    const { desde, alto, minutos } = horaEn(hueco, e.clientY);
+    const h = Math.floor(minutos / 60);
+    hueco.dataset.hora = `${h % 12 || 12}:${String(minutos % 60).padStart(2, '0')} ${h < 12 ? 'am' : 'pm'}`;
+    hueco.style.setProperty('--desde', desde);
+    hueco.style.setProperty('--alto', alto);
+    hueco.classList.add('apuntado');
+  }
+  document.addEventListener('pointerdown', apuntar);
+  document.addEventListener('pointermove', (e) => { if (e.pointerType === 'mouse') apuntar(e); });
+  // The finger started a scroll, or the form is closed: nothing is chosen.
+  const soltar = () => document.querySelector('.apuntado')?.classList.remove('apuntado');
+  document.addEventListener('pointercancel', soltar);
+  panel.addEventListener('close', soltar);
+  document.addEventListener('htmx:configRequest', (e) => {
+    const { elt, triggeringEvent: clic } = e.detail;
+    // `detail` is 0 when the link was followed from the keyboard.
+    if (!elt.matches('a.hueco') || !clic?.detail) return;
+    const { minutos } = horaEn(elt, clic.clientY);
+    const hora = [Math.floor(minutos / 60), minutos % 60].map((n) => String(n).padStart(2, '0')).join(':');
+    e.detail.path = e.detail.path.replace(/hora=[\d:]+/, `hora=${hora}`);
+  });
 
   document.addEventListener('click', (e) => {
-    if (e.target.matches('.semana-actual input')) {
+    if (e.target.matches('.titulo input')) {
       // Desktop browsers only open the calendar from its icon, hidden here.
       try { e.target.showPicker(); } catch { /* the field still accepts typing */ }
       return;
     }
-    const enlace = e.target.closest('#programa .cabecera a');
+    const enlace = e.target.closest('#programa :is(.cabecera, .barra) a');
     if (!enlace) return;
     const { dir } = enlace.dataset;
     if (dir) document.documentElement.dataset.dir = dir;

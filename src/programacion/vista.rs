@@ -10,54 +10,55 @@ use crate::{
 
 /// The whole schedule screen. Every navigation replaces this element.
 pub(super) fn programa(p: &Programa) -> Markup {
-    let clave = p.vista.clave();
     let direccion = url(p.vista, p.fecha);
-    // A new booking cannot start in the past.
-    let para_nueva = p.fecha.max(p.hoy);
+    // `--noche`: slots between opening and night, where the grass turns dark.
+    let medidas = format!(
+        "--canchas:{};--intervalos:{};--noche:{}",
+        p.canchas.len(),
+        (CIERRE - APERTURA) / INTERVALO,
+        (NOCHE - APERTURA) / INTERVALO
+    );
     html! {
         // `refrescar` is fired by app.js; an unchanged schedule answers 204.
-        main #programa class=(clave)
+        main #programa class=(p.vista.clave()) style=(medidas)
             hx-get={ (direccion) "&rev=" (p.revision) } hx-trigger="refrescar"
             hx-swap="outerHTML" hx-sync="this:drop" hx-disinherit="*" {
             header.cabecera
                 hx-boost="true" hx-target="#programa" hx-swap="outerHTML transition:true"
                 hx-replace-url="true" hx-sync="#programa:replace" {
                 h1 { (plantillas::NOMBRE) }
-                (selector_de_vista(p))
+                (titulo(p))
                 (navegacion(p))
-                @if p.vista == Vista::Dia { (tira_de_dias(p)) }
             }
             div #rejilla.rejilla role="region" aria-label="Horarios" tabindex="0"
                 hx-boost="true" hx-target="#panel-contenido" hx-swap="innerHTML"
                 hx-push-url="false" hx-sync="#panel-contenido:replace" {
-                div.lienzo style={ "--canchas:" (p.canchas.len()) } {
-                    (eje(p))
-                    @match p.vista {
-                        Vista::Dia => (tablero_del_dia(p)),
-                        Vista::Semana => @for cancha in &p.canchas { (tablero_de_cancha(p, cancha)) },
-                    }
+                div.lienzo {
+                    (eje())
+                    @for cancha in &p.canchas { (tablero(p, cancha)) }
                 }
             }
-            div.accion hx-boost="true" hx-target="#panel-contenido" hx-swap="innerHTML"
-                hx-push-url="false" hx-sync="#panel-contenido:replace" {
-                a.boton.principal href={ "/reservas/nueva?fecha=" (para_nueva) } { "Separar" }
-            }
+            (barra(p))
         }
     }
 }
 
-fn selector_de_vista(p: &Programa) -> Markup {
-    let opcion = |vista: Vista, texto: &str| {
-        html! {
-            a href=(url(vista, p.fecha)) aria-current=[(p.vista == vista).then_some("page")] {
-                (texto)
-            }
-        }
-    };
+/// Date on screen. The date field covers it: tapping opens the calendar.
+fn titulo(p: &Programa) -> Markup {
     html! {
-        nav.vistas aria-label="Vista" {
-            (opcion(Vista::Dia, "Día"))
-            (opcion(Vista::Semana, "Semana"))
+        label.titulo {
+            @match p.vista {
+                Vista::Dia => {
+                    strong { (tiempo::dia(p.fecha)) " " (p.fecha.day()) (icono("M7 10l5 5 5-5")) }
+                    span { (tiempo::mes(p.fecha)) " de " (p.fecha.year()) }
+                }
+                Vista::Semana => {
+                    strong { "Semana" (icono("M7 10l5 5 5-5")) }
+                    span { (tiempo::semana(tiempo::lunes_de(p.fecha))) }
+                }
+            }
+            input type="date" name="fecha" value=(p.fecha) aria-label="Ir a una fecha"
+                hx-get={ "/?vista=" (p.vista.clave()) } hx-trigger="change";
         }
     }
 }
@@ -79,22 +80,17 @@ fn navegacion(p: &Programa) -> Markup {
         Vista::Semana => lunes == tiempo::lunes_de(p.hoy),
     };
     html! {
+        a.hoy href=(url(p.vista, p.hoy)) data-dir=(direccion(p.fecha, p.hoy))
+            aria-current=[en_hoy.then_some("date")] { "Hoy" }
         nav.fechas aria-label="Fechas" {
-            a.flecha href=(ir(-7)) data-dir="atras" aria-label="Semana anterior" { (flecha("M15 5l-7 7 7 7")) }
-            // The date field covers the label: tapping the week opens the calendar.
-            label.semana-actual {
-                span { (tiempo::semana(lunes)) }
-                input type="date" name="fecha" value=(p.fecha) aria-label="Ir a una fecha"
-                    hx-get={ "/?vista=" (p.vista.clave()) } hx-trigger="change";
-            }
-            a.flecha href=(ir(7)) data-dir="adelante" aria-label="Semana siguiente" { (flecha("M9 5l7 7-7 7")) }
-            a.hoy href=(url(p.vista, p.hoy)) data-dir=(direccion(p.fecha, p.hoy))
-                aria-current=[en_hoy.then_some("date")] { "Hoy" }
+            a.flecha href=(ir(-7)) data-dir="atras" aria-label="Semana anterior" { (icono("M15 5l-7 7 7 7")) }
+            @if p.vista == Vista::Dia { (tira_de_dias(p, lunes)) }
+            a.flecha href=(ir(7)) data-dir="adelante" aria-label="Semana siguiente" { (icono("M9 5l7 7-7 7")) }
         }
     }
 }
 
-fn flecha(trazo: &str) -> Markup {
+fn icono(trazo: &str) -> Markup {
     html! {
         svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor"
             stroke-width="2.25" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" {
@@ -103,16 +99,15 @@ fn flecha(trazo: &str) -> Markup {
     }
 }
 
-fn tira_de_dias(p: &Programa) -> Markup {
-    let lunes = tiempo::lunes_de(p.fecha);
+fn tira_de_dias(p: &Programa, lunes: NaiveDate) -> Markup {
     html! {
-        nav.dias aria-label="Días de la semana" {
+        div.dias {
             // Used by the swipe gesture and by keyboard users.
             a.oculto #dia-anterior href=(url(Vista::Dia, tiempo::sumar_dias(p.fecha, -1)))
                 data-dir="atras" { "Día anterior" }
             @for i in 0..7 {
                 @let dia = tiempo::sumar_dias(lunes, i);
-                a.es-hoy[dia == p.hoy] href=(url(Vista::Dia, dia)) data-dir=(direccion(p.fecha, dia))
+                a.dia-tira.es-hoy[dia == p.hoy] href=(url(Vista::Dia, dia)) data-dir=(direccion(p.fecha, dia))
                     aria-label=(tiempo::fecha_larga(dia))
                     aria-current=[(dia == p.fecha).then_some("date")] {
                     span { (tiempo::dia_corto(dia)) }
@@ -125,55 +120,105 @@ fn tira_de_dias(p: &Programa) -> Markup {
     }
 }
 
-/// Column of hours, always visible on the left.
-fn eje(p: &Programa) -> Markup {
-    let hoy_visible = match p.vista {
-        Vista::Dia => p.fecha == p.hoy,
-        Vista::Semana => tiempo::lunes_de(p.fecha) == tiempo::lunes_de(p.hoy),
+/// View switch and main action: a bottom bar on phones, top right on a laptop.
+fn barra(p: &Programa) -> Markup {
+    let opcion = |vista: Vista, texto: &str, trazo: &str| {
+        html! {
+            a href=(url(vista, p.fecha)) aria-current=[(p.vista == vista).then_some("page")]
+                hx-boost="true" hx-target="#programa" hx-swap="outerHTML transition:true"
+                hx-replace-url="true" hx-sync="#programa:replace" {
+                (icono(trazo))
+                (texto)
+            }
+        }
     };
+    // A new booking cannot start in the past.
+    let para_nueva = p.fecha.max(p.hoy);
+    html! {
+        nav.barra aria-label="Principal" {
+            (opcion(Vista::Dia, "Día", "M5 6h14v13H5zM5 10h14M9 3.5V6M15 3.5V6M10 14.5h4"))
+            a.boton.principal href={ "/reservas/nueva?fecha=" (para_nueva) }
+                hx-boost="true" hx-target="#panel-contenido" hx-swap="innerHTML"
+                hx-push-url="false" hx-sync="#panel-contenido:replace" {
+                (icono("M12 5v14M5 12h14"))
+                "Separar"
+            }
+            (opcion(Vista::Semana, "Semana", "M4 5h4v14H4zM10 5h4v14h-4zM16 5h4v14h-4z"))
+        }
+    }
+}
+
+/// Hours, always visible on the left.
+fn eje() -> Markup {
     html! {
         div.eje aria-hidden="true" {
             div.esquina {}
-            @for m in tiempo::intervalos(APERTURA, CIERRE) {
-                @let en_punto = m % 60 == 0;
-                span.noche[m >= NOCHE].media[!en_punto].ahora[hoy_visible && m == p.ahora] {
-                    @if en_punto { (tiempo::hora(m).replace(":00", "")) } @else { ":30" }
+            div.horas {
+                @for m in (APERTURA..CIERRE).step_by(60) {
+                    span { (tiempo::hora(m).replace(":00", "")) }
                 }
             }
         }
     }
 }
 
-fn tablero_del_dia(p: &Programa) -> Markup {
-    html! {
-        section.tablero aria-label=(tiempo::fecha_larga(p.fecha))
-            style={ "--columnas:" (p.canchas.len()) } {
-            div.titulos {
-                @for cancha in &p.canchas { h2 { (cancha.nombre) } }
-            }
-            @for cancha in &p.canchas { (columna(p, cancha, p.fecha)) }
+/// One court, drawn as its pitch: one lane for the day, or seven for the week.
+fn tablero(p: &Programa, cancha: &Cancha) -> Markup {
+    let dias: Vec<NaiveDate> = match p.vista {
+        Vista::Dia => vec![p.fecha],
+        Vista::Semana => {
+            let lunes = tiempo::lunes_de(p.fecha);
+            (0..7).map(|i| tiempo::sumar_dias(lunes, i)).collect()
         }
-    }
-}
-
-fn tablero_de_cancha(p: &Programa, cancha: &Cancha) -> Markup {
-    let lunes = tiempo::lunes_de(p.fecha);
-    let dias = (0..7).map(|i| tiempo::sumar_dias(lunes, i));
+    };
     html! {
-        section.tablero aria-label=(cancha.nombre) style="--columnas:7" {
+        section.tablero aria-label=(cancha.nombre) style={ "--carriles:" (dias.len()) } {
             div.titulos {
                 h2 { (cancha.nombre) }
-                @for dia in dias.clone() {
-                    span.es-hoy[dia == p.hoy] { (tiempo::dia_corto(dia)) " " strong { (dia.day()) } }
+                @match p.vista {
+                    Vista::Dia => p { (horas_libres(p, cancha)) },
+                    Vista::Semana => (dias_del_tablero(p, &dias)),
                 }
             }
-            @for dia in dias { (columna(p, cancha, dia)) }
+            div.cesped {
+                @for dia in dias { (carril(p, cancha, dia)) }
+            }
         }
     }
 }
 
-/// One court on one date: bookings as blocks, free slots as links to book.
-fn columna(p: &Programa, cancha: &Cancha, dia: NaiveDate) -> Markup {
+fn horas_libres(p: &Programa, cancha: &Cancha) -> String {
+    let ocupado: u16 = p
+        .reservas
+        .iter()
+        .filter(|r| r.cancha_id == cancha.id)
+        .map(|r| r.fin - r.inicio)
+        .sum();
+    match CIERRE - APERTURA - ocupado {
+        0 => "Sin horas libres".to_owned(),
+        libre => {
+            let horas = f32::from(libre) / 60.0;
+            format!("{horas} h libres")
+        }
+    }
+}
+
+/// Day names over the lanes; each one opens that day.
+fn dias_del_tablero(p: &Programa, dias: &[NaiveDate]) -> Markup {
+    html! {
+        div.dias-tablero hx-boost="true" hx-target="#programa" hx-swap="outerHTML transition:true"
+            hx-push-url="unset" hx-replace-url="true" hx-sync="#programa:replace" {
+            @for dia in dias {
+                a.es-hoy[*dia == p.hoy] href=(url(Vista::Dia, *dia)) aria-label=(tiempo::fecha_larga(*dia)) {
+                    (tiempo::dia_corto(*dia)) strong { (dia.day()) }
+                }
+            }
+        }
+    }
+}
+
+/// One court on one date: bookings as cards, free time as stretches of grass.
+fn carril(p: &Programa, cancha: &Cancha, dia: NaiveDate) -> Markup {
     let reservas: Vec<&Reserva> = p
         .reservas
         .iter()
@@ -183,27 +228,36 @@ fn columna(p: &Programa, cancha: &Cancha, dia: NaiveDate) -> Markup {
     let desde = std::iter::once(APERTURA).chain(reservas.iter().map(|r| r.fin));
     let fin_ultima = reservas.last().map_or(APERTURA, |r| r.fin);
     html! {
-        div.columna {
+        div.carril.pasado[dia < p.hoy] {
             @for (libre_desde, r) in desde.zip(&reservas) {
-                (libres(p, cancha, dia, libre_desde, r.inicio))
+                (hueco(p, cancha, dia, libre_desde, r.inicio))
                 (ocupado(r))
             }
-            (libres(p, cancha, dia, fin_ultima, CIERRE))
+            (hueco(p, cancha, dia, fin_ultima, CIERRE))
+            @if dia == p.hoy && p.ahora >= APERTURA {
+                div.linea-ahora style={ "--minuto:" (p.ahora - APERTURA) } {}
+            }
         }
     }
 }
 
-fn libres(p: &Programa, cancha: &Cancha, dia: NaiveDate, desde: u16, hasta: u16) -> Markup {
-    let dia_corto = tiempo::fecha_corta(dia);
+/// Free stretch. app.js turns the point tapped into a start time; without it,
+/// the booking starts where the stretch does.
+fn hueco(p: &Programa, cancha: &Cancha, dia: NaiveDate, desde: u16, hasta: u16) -> Markup {
+    if desde >= hasta {
+        return html! {};
+    }
+    let alto = format!("grid-row:span {}", (hasta - desde) / INTERVALO);
     html! {
-        @for m in tiempo::intervalos(desde, hasta) {
-            @if dia < p.hoy {
-                span.libre.pasado.noche[m >= NOCHE].fin-hora[m % 60 != 0] {}
-            } @else {
-                // Out of the tab order (up to 756 of them): the keyboard uses "Separar".
-                a.libre.noche[m >= NOCHE].fin-hora[m % 60 != 0] tabindex="-1"
-                    href={ "/reservas/nueva?cancha=" (cancha.id) "&fecha=" (dia) "&hora=" (tiempo::hora_iso(m)) }
-                    aria-label={ "Libre: " (cancha.nombre) ", " (dia_corto) ", " (tiempo::hora(m)) } {}
+        @if dia < p.hoy {
+            span.hueco style=(alto) {}
+        } @else {
+            a.hueco style=(alto) data-inicio=(desde) data-fin=(hasta)
+                href={ "/reservas/nueva?cancha=" (cancha.id) "&fecha=" (dia) "&hora=" (tiempo::hora_iso(desde)) }
+                aria-label={ "Libre: " (cancha.nombre) ", " (tiempo::fecha_corta(dia)) ", " (tiempo::rango(desde, hasta)) } {
+                @if p.vista == Vista::Dia {
+                    span { "Libre" @if hasta - desde > INTERVALO { " " (tiempo::duracion(hasta - desde)) } }
+                }
             }
         }
     }

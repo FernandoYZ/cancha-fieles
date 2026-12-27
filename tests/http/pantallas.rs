@@ -7,19 +7,23 @@ use axum::{
 };
 
 #[tokio::test]
-async fn la_semana_muestra_tres_canchas_siete_dias_y_todos_los_intervalos() {
+async fn la_semana_muestra_tres_canchas_siete_dias_y_sus_horas_libres() {
     let app = App::nueva().await;
     let r = app.get("/?vista=semana&fecha=2026-12-30").await;
     for cancha in ["Cancha 1", "Cancha 2", "Cancha 3"] {
         assert!(r.cuerpo.contains(&format!("<h2>{cancha}</h2>")));
     }
-    // 3 courts x 7 days x 36 slots, all free and in the future.
-    assert_eq!(r.cuerpo.matches("aria-label=\"Libre: ").count(), 756);
+    // 3 courts x 7 days, each one free from opening to closing.
+    assert_eq!(r.cuerpo.matches("aria-label=\"Libre: ").count(), 21);
     assert!(r.cuerpo.contains("28 dic 2026 al 3 ene 2027"));
 
     app.reservar(1, "2026-12-30", "09:00", "10:30").await;
     let r = app.get("/?vista=semana&fecha=2026-12-30").await;
-    assert_eq!(r.cuerpo.matches("aria-label=\"Libre: ").count(), 753);
+    assert_eq!(r.cuerpo.matches("aria-label=\"Libre: ").count(), 22);
+    for libre in ["6:00 a 9:00 am", "10:30 am a 12:00 am"] {
+        let hueco = format!("Libre: Cancha 1, mié 30 dic, {libre}");
+        assert!(r.cuerpo.contains(&hueco), "{hueco}");
+    }
     assert!(
         r.cuerpo
             .contains("CHUNGA: Cancha 1, mié 30 dic, 9:00 a 10:30 am")
@@ -160,6 +164,7 @@ async fn el_detalle_muestra_la_reserva_y_su_repeticion() {
         "Cancha 1",
         "lunes 4 de enero de 2027",
         "9:00 a 10:00 am",
+        "Cancha 1, 1 h",
         "hasta el lunes 18 de enero de 2027",
         "Trae petos",
     ] {

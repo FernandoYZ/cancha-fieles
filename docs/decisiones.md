@@ -10,7 +10,7 @@
 
 | Tema | Kiosco | Aquí |
 |---|---|---|
-| Navegación | Router propio en `app.js` (unas 820 líneas) | HTMX; `app.js` solo cubre panel, avisos, scroll y deslizamiento |
+| Navegación | Router propio en `app.js` (unas 820 líneas) | HTMX; `app.js` solo cubre panel, avisos, scroll, gestos y la hora tocada |
 | Estilos | Tailwind | CSS directo, sin herramientas |
 | Edición simultánea | La última gana | Columna `version`: se avisa y no se pisa |
 | Zona horaria | La del sistema operativo | Lima fija (UTC-5, sin horario de verano) |
@@ -20,6 +20,12 @@
 - **Horas en minutos desde medianoche** (`360` = 6:00 am, `1440` = 12:00 am del cierre). Los bloques y los cruces son comparaciones de enteros, y el cierre no necesita pasar al día siguiente.
 - **Cruces en dos niveles:** el servidor consulta dentro de la transacción para explicar qué está ocupado; los triggers de SQLite rechazan cualquier otro camino.
 - **Repetición sin tabla de reglas:** una fila por fecha, unidas por `serie_id`. La disponibilidad se calcula igual para todas.
+
+## Interfaz
+
+- **Cada cancha se dibuja como una cancha, no como una tabla.** Las franjas del césped marcan las horas, el césped oscuro la noche y las tarjetas blancas las separaciones.
+- **El tiempo libre es un solo enlace por tramo**, no uno por cada media hora. `app.js` convierte el punto tocado en la hora de inicio; sin JavaScript se propone el comienzo del tramo.
+- **En el celular, la vista y "Separar" están abajo**, al alcance del pulgar. La fecha ocupa el lugar del nombre del sistema, que queda en el ícono.
 
 ## Propuestas futuras (no implementadas)
 

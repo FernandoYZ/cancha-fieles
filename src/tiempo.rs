@@ -90,16 +90,26 @@ pub fn rango(inicio: u16, fin: u16) -> String {
     format!("{desde} a {hasta}")
 }
 
+/// `30 min`, `2 h`, `3 h 30 min`.
+pub fn duracion(minutos: u16) -> String {
+    match (minutos / 60, minutos % 60) {
+        (0, m) => format!("{m} min"),
+        (h, 0) => format!("{h} h"),
+        (h, m) => format!("{h} h {m} min"),
+    }
+}
+
 /// Start of every slot between two times.
 pub fn intervalos(desde: u16, hasta: u16) -> impl Iterator<Item = u16> {
     (desde..hasta).step_by(usize::from(INTERVALO))
 }
 
-/// Start of the slot in progress.
-pub fn intervalo_actual(ahora: &DateTime<FixedOffset>) -> u16 {
+/// Minutes since midnight, rounded down to 5: the precision of the line that
+/// marks the current time.
+pub fn minuto_actual(ahora: &DateTime<FixedOffset>) -> u16 {
     let minutos =
         u16::try_from(ahora.hour() * 60 + ahora.minute()).expect("a day has 1440 minutes");
-    minutos - minutos % INTERVALO
+    minutos - minutos % 5
 }
 
 pub fn lunes_de(fecha: NaiveDate) -> NaiveDate {
@@ -115,6 +125,11 @@ pub fn sumar_dias(fecha: NaiveDate, dias: i64) -> NaiveDate {
 
 fn indice(fecha: NaiveDate) -> usize {
     fecha.weekday().num_days_from_monday() as usize
+}
+
+/// `lunes`.
+pub fn dia(fecha: NaiveDate) -> &'static str {
+    DIAS[indice(fecha)]
 }
 
 /// `lun`.
@@ -196,6 +211,10 @@ mod tests {
         assert_eq!(rango(1320, 1440), "10:00 pm a 12:00 am");
         assert_eq!(rango(360, 1440), "6:00 am a 12:00 am");
         assert_eq!(hora(1440), "12:00 am");
+        assert_eq!(
+            [30, 120, 210].map(duracion),
+            ["30 min", "2 h", "3 h 30 min"]
+        );
     }
 
     #[test]

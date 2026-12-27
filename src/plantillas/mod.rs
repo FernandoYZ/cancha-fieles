@@ -25,10 +25,10 @@ pub(crate) fn documento(titulo: &str, contenido: Markup) -> Markup {
             head {
                 meta charset="utf-8";
                 meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, interactive-widget=resizes-content";
-                meta name="theme-color" content="#123c29";
+                meta name="theme-color" content="#f1f4ee";
                 meta name="mobile-web-app-capable" content="yes";
                 meta name="apple-mobile-web-app-capable" content="yes";
-                meta name="apple-mobile-web-app-status-bar-style" content="black-translucent";
+                meta name="apple-mobile-web-app-status-bar-style" content="default";
                 meta name="apple-mobile-web-app-title" content=(NOMBRE);
                 meta name="htmx-config" content=(HTMX_CONFIG);
                 title { (titulo) " | " (NOMBRE) }
