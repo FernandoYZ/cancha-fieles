@@ -1,0 +1,300 @@
+//! SQL for courts and bookings. Every write checks availability and saves
+//! inside one `IMMEDIATE` transaction; triggers repeat the check in SQLite.
+
+use chrono::{DateTime, FixedOffset, NaiveDate, SecondsFormat};
+use tokio_rusqlite::rusqlite::{
+    self, Connection, OptionalExtension, Row, Transaction, TransactionBehavior, params, types::Type,
+};
+
+use super::{
+    formulario::NuevaReserva,
+    modelo::{Alcance, Cancha, Cruce, DatosReserva, Estado, Reserva},
+};
+
+#[derive(Debug, thiserror::Error)]
+pub enum ReservaError {
+    #[error("the time is already taken")]
+    Ocupado(Vec<Cruce>),
+    #[error("the court does not exist or is inactive")]
+    CanchaNoDisponible,
+    #[error("booking not found")]
+    NoEncontrada,
+    #[error("the booking is cancelled")]
+    Cancelada,
+    #[error("the booking changed since it was read")]
+    Desactualizada,
+    #[error(transparent)]
+    Sqlite(#[from] rusqlite::Error),
+}
+
+const COLUMNAS: &str = "r.id, r.cancha_id, c.nombre, r.serie_id, r.responsable, r.fecha,
+    r.hora_inicio, r.hora_fin, r.observaciones, r.estado, r.version";
+
+fn fecha(fila: &Row<'_>, columna: usize) -> rusqlite::Result<NaiveDate> {
+    let texto: String = fila.get(columna)?;
+    texto.parse().map_err(|e: chrono::ParseError| {
+        rusqlite::Error::FromSqlConversionFailure(columna, Type::Text, Box::new(e))
+    })
+}
+
+fn reserva(fila: &Row<'_>) -> rusqlite::Result<Reserva> {
+    Ok(Reserva {
+        id: fila.get(0)?,
+        cancha_id: fila.get(1)?,
+        cancha: fila.get(2)?,
+        serie_id: fila.get(3)?,
+        responsable: fila.get(4)?,
+        fecha: fecha(fila, 5)?,
+        inicio: fila.get(6)?,
+        fin: fila.get(7)?,
+        observaciones: fila.get(8)?,
+        // The CHECK constraint allows only these two values.
+        estado: if fila.get_ref(9)?.as_str()? == "activa" {
+            Estado::Activa
+        } else {
+            Estado::Cancelada
+        },
+        version: fila.get(10)?,
+    })
+}
+
+pub fn canchas_activas(c: &Connection) -> rusqlite::Result<Vec<Cancha>> {
+    c.prepare_cached("SELECT id, nombre FROM cancha WHERE estado = 'activa' ORDER BY id")?
+        .query_map([], |fila| {
+            Ok(Cancha {
+                id: fila.get(0)?,
+                nombre: fila.get(1)?,
+            })
+        })?
+        .collect()
+}
+
+/// Active bookings between two dates, both included, in time order.
+pub fn activas_entre(
+    c: &Connection,
+    desde: NaiveDate,
+    hasta: NaiveDate,
+) -> rusqlite::Result<Vec<Reserva>> {
+    c.prepare_cached(&format!(
+        "SELECT {COLUMNAS} FROM reserva r JOIN cancha c ON c.id = r.cancha_id
+         WHERE r.estado = 'activa' AND r.fecha BETWEEN ?1 AND ?2
+         ORDER BY r.fecha, r.cancha_id, r.hora_inicio"
+    ))?
+    .query_map(params![desde.to_string(), hasta.to_string()], reserva)?
+    .collect()
+}
+
+/// # Errors
+///
+/// `NoEncontrada` when no booking has that id. Cancelled ones are returned.
+pub fn buscar(c: &Connection, id: i64) -> Result<Reserva, ReservaError> {
+    c.prepare_cached(&format!(
+        "SELECT {COLUMNAS} FROM reserva r JOIN cancha c ON c.id = r.cancha_id WHERE r.id = ?1"
+    ))?
+    .query_row([id], reserva)
+    .optional()?
+    .ok_or(ReservaError::NoEncontrada)
+}
+
+/// Last date and number of active bookings from this one on, itself
+/// included, when it repeats every week.
+pub fn siguientes(c: &Connection, r: &Reserva) -> rusqlite::Result<Option<(i64, NaiveDate)>> {
+    let Some(serie) = r.serie_id else {
+        return Ok(None);
+    };
+    c.query_row(
+        "SELECT COUNT(*), COALESCE(MAX(fecha), ?2) FROM reserva
+         WHERE serie_id = ?1 AND fecha >= ?2 AND estado = 'activa'",
+        params![serie, r.fecha.to_string()],
+        |fila| Ok(Some((fila.get(0)?, fecha(fila, 1)?))),
+    )
+}
+
+/// Start of the first booking after `inicio` on that court and date.
+pub fn proximo_inicio(
+    c: &Connection,
+    cancha_id: i64,
+    dia: NaiveDate,
+    inicio: u16,
+) -> rusqlite::Result<Option<u16>> {
+    c.query_row(
+        "SELECT MIN(hora_inicio) FROM reserva
+         WHERE estado = 'activa' AND fecha = ?1 AND cancha_id = ?2 AND hora_inicio > ?3",
+        params![dia.to_string(), cancha_id, inicio],
+        |fila| fila.get(0),
+    )
+}
+
+/// Saves one booking per date: all of them, or none if any is taken.
+/// Returns the id of the first one.
+///
+/// # Errors
+///
+/// `Ocupado` lists every booking in the way.
+pub fn crear(
+    c: &mut Connection,
+    nueva: &NuevaReserva,
+    ahora: DateTime<FixedOffset>,
+) -> Result<i64, ReservaError> {
+    let tx = c.transaction_with_behavior(TransactionBehavior::Immediate)?;
+    let d = &nueva.datos;
+    exigir_cancha(&tx, d.cancha_id)?;
+    exigir_libre(&tx, d, &nueva.fechas, None)?;
+
+    let repite = nueva.fechas.len() > 1;
+    let mut primera = None;
+    for dia in &nueva.fechas {
+        tx.prepare_cached(
+            "INSERT INTO reserva (cancha_id, serie_id, responsable, fecha, hora_inicio, hora_fin,
+                                  observaciones, created_at, updated_at)
+             VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?8)",
+        )?
+        .execute(params![
+            d.cancha_id,
+            primera.filter(|_| repite),
+            d.responsable,
+            dia.to_string(),
+            d.inicio,
+            d.fin,
+            d.observaciones,
+            marca(ahora)
+        ])?;
+        if primera.is_none() {
+            let id = tx.last_insert_rowid();
+            if repite {
+                tx.execute("UPDATE reserva SET serie_id = id WHERE id = ?1", [id])?;
+            }
+            primera = Some(id);
+        }
+    }
+    let primera = primera.expect("a validated booking has at least one date");
+    tx.commit()?;
+    Ok(primera)
+}
+
+/// Changes one booking. `version` is the one the user was looking at.
+///
+/// # Errors
+///
+/// `Ocupado` when another booking has that time; `Desactualizada` when
+/// someone else changed this one in the meantime.
+pub fn modificar(
+    c: &mut Connection,
+    id: i64,
+    version: i64,
+    d: &DatosReserva,
+    ahora: DateTime<FixedOffset>,
+) -> Result<(), ReservaError> {
+    let tx = c.transaction_with_behavior(TransactionBehavior::Immediate)?;
+    let actual = buscar_activa(&tx, id)?;
+    if actual.version != version {
+        return Err(ReservaError::Desactualizada);
+    }
+    if actual.cancha_id != d.cancha_id {
+        exigir_cancha(&tx, d.cancha_id)?;
+    }
+    exigir_libre(&tx, d, &[d.fecha], Some(id))?;
+    tx.execute(
+        "UPDATE reserva SET cancha_id = ?2, responsable = ?3, fecha = ?4, hora_inicio = ?5,
+                hora_fin = ?6, observaciones = ?7, updated_at = ?8, version = version + 1
+         WHERE id = ?1",
+        params![
+            id,
+            d.cancha_id,
+            d.responsable,
+            d.fecha.to_string(),
+            d.inicio,
+            d.fin,
+            d.observaciones,
+            marca(ahora)
+        ],
+    )?;
+    tx.commit()?;
+    Ok(())
+}
+
+/// Marks bookings as cancelled, never deletes them. Returns how many.
+///
+/// # Errors
+///
+/// `Cancelada` when it already was.
+pub fn cancelar(
+    c: &mut Connection,
+    id: i64,
+    alcance: Alcance,
+    ahora: DateTime<FixedOffset>,
+) -> Result<usize, ReservaError> {
+    let tx = c.transaction_with_behavior(TransactionBehavior::Immediate)?;
+    let actual = buscar_activa(&tx, id)?;
+    let serie = match alcance {
+        Alcance::SoloEsta => None,
+        Alcance::EstaYSiguientes => actual.serie_id,
+    };
+    let canceladas = tx.execute(
+        "UPDATE reserva SET estado = 'cancelada', updated_at = ?2, version = version + 1
+         WHERE estado = 'activa' AND (id = ?1 OR (serie_id = ?3 AND fecha >= ?4))",
+        params![id, marca(ahora), serie, actual.fecha.to_string()],
+    )?;
+    tx.commit()?;
+    Ok(canceladas)
+}
+
+fn marca(ahora: DateTime<FixedOffset>) -> String {
+    ahora.to_rfc3339_opts(SecondsFormat::Secs, false)
+}
+
+fn buscar_activa(tx: &Transaction<'_>, id: i64) -> Result<Reserva, ReservaError> {
+    let r = buscar(tx, id)?;
+    match r.estado {
+        Estado::Activa => Ok(r),
+        Estado::Cancelada => Err(ReservaError::Cancelada),
+    }
+}
+
+fn exigir_cancha(tx: &Transaction<'_>, id: i64) -> Result<(), ReservaError> {
+    let activa = tx
+        .prepare_cached("SELECT 1 FROM cancha WHERE id = ?1 AND estado = 'activa'")?
+        .exists([id])?;
+    if activa {
+        Ok(())
+    } else {
+        Err(ReservaError::CanchaNoDisponible)
+    }
+}
+
+fn exigir_libre(
+    tx: &Transaction<'_>,
+    d: &DatosReserva,
+    fechas: &[NaiveDate],
+    excepto: Option<i64>,
+) -> Result<(), ReservaError> {
+    // Two ranges overlap when each one starts before the other ends.
+    let mut consulta = tx.prepare_cached(
+        "SELECT responsable, fecha, hora_inicio, hora_fin FROM reserva
+         WHERE estado = 'activa' AND fecha = ?1 AND cancha_id = ?2
+           AND hora_inicio < ?4 AND hora_fin > ?3 AND id IS NOT ?5
+         ORDER BY hora_inicio",
+    )?;
+    let mut cruces = Vec::new();
+    for dia in fechas {
+        let filas = consulta.query_map(
+            params![dia.to_string(), d.cancha_id, d.inicio, d.fin, excepto],
+            |fila| {
+                Ok(Cruce {
+                    responsable: fila.get(0)?,
+                    fecha: fecha(fila, 1)?,
+                    inicio: fila.get(2)?,
+                    fin: fila.get(3)?,
+                })
+            },
+        )?;
+        for cruce in filas {
+            cruces.push(cruce?);
+        }
+    }
+    if cruces.is_empty() {
+        Ok(())
+    } else {
+        Err(ReservaError::Ocupado(cruces))
+    }
+}

@@ -1,0 +1,213 @@
+//! Screens of the panel: form, detail and cancellation.
+
+use chrono::NaiveDate;
+use maud::{Markup, html};
+
+use super::{
+    formulario::{Errores, Formulario},
+    modelo::{Cancha, Estado, Reserva},
+};
+use crate::{
+    programacion::{self, Vista},
+    tiempo::{self, APERTURA, CIERRE, INTERVALO},
+};
+
+/// Title and close button. Without JavaScript the button is a plain link
+/// back to the schedule.
+fn encabezado(titulo: &str, volver: &str) -> Markup {
+    html! {
+        header.panel-cabecera {
+            h2 #panel-titulo { (titulo) }
+            a.cerrar href=(volver) data-cerrar aria-label="Cerrar" {
+                svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor"
+                    stroke-width="2.25" stroke-linecap="round" aria-hidden="true" {
+                    path d="M6 6l12 12M18 6L6 18" {}
+                }
+            }
+        }
+    }
+}
+
+fn mensaje_error(id: &str, texto: Option<&str>) -> Markup {
+    html! { @if let Some(texto) = texto { p.error id=(id) { (texto) } } }
+}
+
+/// Form for a new booking, or for changing the one with `id`.
+pub(super) fn formulario(
+    id: Option<i64>,
+    canchas: &[Cancha],
+    f: &Formulario,
+    e: &Errores,
+) -> Markup {
+    let (titulo, accion, boton) = match id {
+        Some(id) => (
+            "Modificar separación",
+            format!("/reservas/{id}"),
+            "Guardar cambios",
+        ),
+        None => (
+            "Nueva separación",
+            "/reservas".to_owned(),
+            "Registrar separación",
+        ),
+    };
+    let volver = tiempo::leer_fecha(&f.fecha)
+        .map_or_else(|| "/".to_owned(), |d| programacion::url(Vista::Dia, d));
+    let repite = f.repetir.is_some();
+    html! {
+        (encabezado(titulo, &volver))
+        form.panel-cuerpo method="post" action=(accion) novalidate
+            hx-post=(accion) hx-target="#programa" hx-swap="outerHTML"
+            hx-disabled-elt="find button[type=submit]" {
+            @if let Some((primera, detalle)) = e.general.split_first() {
+                div.alerta role="alert" {
+                    p { (primera) }
+                    @if !detalle.is_empty() { ul { @for linea in detalle { li { (linea) } } } }
+                }
+            }
+            fieldset.campo aria-describedby=[e.cancha.map(|_| "e-cancha")] {
+                legend { "Cancha" }
+                div.opciones {
+                    @for c in canchas {
+                        label {
+                            input type="radio" name="cancha_id" value=(c.id)
+                                checked[f.cancha_id == c.id.to_string()];
+                            span { (c.nombre) }
+                        }
+                    }
+                }
+                (mensaje_error("e-cancha", e.cancha))
+            }
+            div.campo {
+                label for="f-fecha" { "Fecha" }
+                input #f-fecha type="date" name="fecha" value=(f.fecha)
+                    aria-invalid=[e.fecha.map(|_| "true")] aria-describedby=[e.fecha.map(|_| "e-fecha")];
+                (mensaje_error("e-fecha", e.fecha))
+            }
+            div.campo {
+                div.par {
+                    (selector_hora("f-inicio", "hora_inicio", "Desde", APERTURA, &f.hora_inicio, e))
+                    (selector_hora("f-fin", "hora_fin", "Hasta", APERTURA + INTERVALO, &f.hora_fin, e))
+                }
+                (mensaje_error("e-horario", e.horario))
+            }
+            div.campo {
+                label for="f-responsable" { "Responsable o grupo" }
+                input #f-responsable type="text" name="responsable" value=(f.responsable)
+                    maxlength="80" autocomplete="off" autocapitalize="words" enterkeyhint="done"
+                    autofocus[id.is_none() && !f.hora_inicio.is_empty()]
+                    aria-invalid=[e.responsable.map(|_| "true")]
+                    aria-describedby=[e.responsable.map(|_| "e-responsable")];
+                (mensaje_error("e-responsable", e.responsable))
+            }
+            div.campo {
+                label for="f-observaciones" { "Observaciones " span.opcional { "(opcional)" } }
+                textarea #f-observaciones name="observaciones" rows="2" maxlength="500" { (f.observaciones) }
+                (mensaje_error("e-observaciones", e.observaciones))
+            }
+            @if id.is_none() {
+                div.campo.repeticion {
+                    label.interruptor {
+                        span { "Repetir cada semana" }
+                        input type="checkbox" name="repetir" role="switch" checked[repite];
+                    }
+                    div.hasta {
+                        label for="f-hasta" { "Hasta el" }
+                        input #f-hasta type="date" name="repetir_hasta" value=(f.repetir_hasta)
+                            aria-invalid=[e.repetir.map(|_| "true")]
+                            aria-describedby=[e.repetir.map(|_| "e-repetir")];
+                        (mensaje_error("e-repetir", e.repetir))
+                    }
+                }
+            } @else {
+                input type="hidden" name="version" value=(f.version);
+            }
+            div.acciones { button.boton.principal type="submit" { (boton) } }
+        }
+    }
+}
+
+fn selector_hora(
+    id: &str,
+    nombre: &str,
+    etiqueta: &str,
+    desde: u16,
+    elegida: &str,
+    e: &Errores,
+) -> Markup {
+    let elegida = tiempo::leer_hora(elegida);
+    html! {
+        div {
+            label for=(id) { (etiqueta) }
+            select id=(id) name=(nombre) aria-invalid=[e.horario.map(|_| "true")]
+                aria-describedby=[e.horario.map(|_| "e-horario")] {
+                option value="" { "Elegir" }
+                @for m in tiempo::intervalos(desde, desde + (CIERRE - APERTURA)) {
+                    option value=(tiempo::hora_iso(m)) selected[elegida == Some(m)] { (tiempo::hora(m)) }
+                }
+            }
+        }
+    }
+}
+
+/// `serie`: active bookings from this one on, and the date of the last.
+pub(super) fn detalle(r: &Reserva, serie: Option<(i64, NaiveDate)>) -> Markup {
+    let volver = programacion::url(Vista::Dia, r.fecha);
+    html! {
+        (encabezado(&r.responsable, &volver))
+        div.panel-cuerpo {
+            @if r.estado == Estado::Cancelada {
+                p.alerta { "Esta separación está cancelada. El horario quedó libre." }
+            }
+            dl.datos {
+                div { dt { "Cancha" } dd { (r.cancha) } }
+                div { dt { "Fecha" } dd { (tiempo::fecha_larga(r.fecha)) } }
+                div { dt { "Horario" } dd { (tiempo::rango(r.inicio, r.fin)) } }
+                @if let Some((_, ultima)) = serie.filter(|(cantidad, _)| *cantidad > 1) {
+                    div { dt { "Se repite" } dd { "Cada semana, hasta el " (tiempo::fecha_larga(ultima)) } }
+                }
+                @if !r.observaciones.is_empty() {
+                    div { dt { "Observaciones" } dd.texto { (r.observaciones) } }
+                }
+            }
+            @if r.estado == Estado::Activa {
+                div.acciones {
+                    a.boton.principal href={ "/reservas/" (r.id) "/editar" } { "Modificar" }
+                    a.boton.peligro href={ "/reservas/" (r.id) "/cancelar" } { "Cancelar separación" }
+                }
+            }
+        }
+    }
+}
+
+pub(super) fn confirmar_cancelacion(r: &Reserva, serie: Option<(i64, NaiveDate)>) -> Markup {
+    let accion = format!("/reservas/{}/cancelar", r.id);
+    let siguientes = serie.map_or(1, |(cantidad, _)| cantidad);
+    html! {
+        (encabezado("¿Cancelar esta separación?", &programacion::url(Vista::Dia, r.fecha)))
+        form.panel-cuerpo method="post" action=(accion)
+            hx-post=(accion) hx-target="#programa" hx-swap="outerHTML"
+            hx-disabled-elt="find button[type=submit]" {
+            p.resumen {
+                strong { (r.responsable) } br;
+                (r.cancha) ", " (tiempo::fecha_larga(r.fecha)) br;
+                (tiempo::rango(r.inicio, r.fin))
+            }
+            p { "El horario quedará libre para otra separación." }
+            @if siguientes > 1 {
+                fieldset.campo.lista-opciones {
+                    legend { "Se repite cada semana. ¿Qué cancelas?" }
+                    label { input type="radio" name="alcance" value="esta" checked; span { "Solo esta fecha" } }
+                    label {
+                        input type="radio" name="alcance" value="siguientes";
+                        span { "Esta y las siguientes (" (siguientes) " fechas)" }
+                    }
+                }
+            }
+            div.acciones {
+                button.boton.peligro.lleno type="submit" { "Cancelar separación" }
+                a.boton href={ "/reservas/" (r.id) } { "Volver" }
+            }
+        }
+    }
+}
