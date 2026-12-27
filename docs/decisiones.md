@@ -27,6 +27,17 @@
 - **Cruces en dos niveles:** el servidor consulta dentro de la transacción para explicar qué está ocupado; los triggers de SQLite rechazan cualquier otro camino.
 - **Repetición sin tabla de reglas:** una fila por fecha, unidas por `serie_id`. La disponibilidad se calcula igual para todas.
 
+## Precios y pagos
+
+- **Céntimos enteros** (`S/40` = `4000`) en la base y en el programa, sin punto flotante.
+- **El precio se guarda; el saldo y el estado no.** Se calculan siempre con la suma de `pagos`, así no pueden quedar desactualizados.
+- **La migración 003 repite la tarifa en SQL** para poner precio a las separaciones que ya existían. Es una foto de la tarifa de esa versión: no se edita si la tarifa cambia. Una prueba compara todos los horarios posibles con `tarifa::precio`.
+- **Reglas en dos niveles**, como los cruces: el servidor valida dentro de la transacción para explicar el problema, y los triggers rechazan pagos por encima del precio, pagos en canceladas y cualquier edición o borrado de un pago.
+- **Pago enviado dos veces:** el formulario lleva cuántos pagos tenía el historial (`pagos_vistos`). Si ya hay otro, se muestra el saldo actual y se pide revisar. Importa porque un pago duplicado no se podría borrar.
+- **Precio visto antes de guardar:** al modificar, el formulario lleva el precio que estaba en pantalla (`precio_visto`). Solo se compara con el calculado; nunca se guarda lo que manda el navegador.
+- **Las canceladas con pagos se listan al final de su día.** Sin eso no habría forma de llegar a ellas.
+- **Una cancelada no muestra saldo:** el negocio no definió si se sigue debiendo.
+
 ## Interfaz
 
 - **Fondo blanco, sin celdas.** Solo una línea tenue por hora, la noche con un tinte leve y las separaciones como tarjetas de color. Antes cada cancha se dibujaba como una cancha de fútbol; el cliente prefirió el fondo blanco.
@@ -36,9 +47,10 @@
 
 ## Propuestas futuras (no implementadas)
 
-- HTTPS local, para cifrar las claves en el Wi-Fi e instalarla como app en Android.
-- Guardar qué usuario registró, modificó o canceló cada separación.
+- Anular un pago mal registrado, con motivo y sin borrarlo.
+- Devoluciones, cuando el negocio defina su política.
+- Guardar qué usuario registró, modificó o canceló cada separación, y cada pago.
 - Modificar una serie completa. Hoy se cancela desde una fecha y se crea otra.
 - Sugerir responsables ya usados al escribir.
 - Pantalla para cambiar nombres de canchas u horario de atención.
-- Copia automática fuera de la laptop.
+- Copia automática fuera del servidor.

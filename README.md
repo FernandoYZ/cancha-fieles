@@ -71,8 +71,38 @@ Para restaurar, detén el programa (Ctrl+C), mueve a otra carpeta `canchas.db`, 
 - No se crean separaciones en fechas pasadas.
 - La repetición semanal crea una separación por fecha, hasta un año. Si una sola está ocupada, no se registra ninguna y se muestran los cruces.
 - Modificar cambia solo esa fecha. Cancelar permite elegir esa fecha, o esa y las siguientes.
-- Cancelar conserva el registro y libera el horario.
+- Cancelar conserva el registro, con sus pagos, y libera el horario.
 - Si dos personas editan la misma separación, la segunda recibe un aviso y no pisa el cambio.
+
+## Precios
+
+| Horario | Por hora | Por bloque de 30 minutos |
+|---|---|---|
+| Hasta las 6:00 pm | S/40 | S/20 |
+| Desde las 6:00 pm | S/50 | S/25 |
+
+- Cuenta el horario reservado, no el momento en que se registra. Si cruza las 6:00 pm, cada tramo paga su tarifa: de 5:00 a 7:00 pm son S/90.
+- El precio se guarda en cada separación. Cambiar la tarifa más adelante no lo modifica.
+- Las tarifas están fijas en `src/reservas/tarifa.rs`. No hay pantalla para cambiarlas.
+- Al modificar fecha u horario, el precio se recalcula y se muestra antes de guardar. Cambiar solo la cancha, el responsable o las observaciones lo conserva.
+
+## Pagos
+
+Toca una separación y elige "Registrar pago": importe, método (efectivo, Yape o transferencia) y una observación opcional. El encargado registra a mano lo que recibió; el sistema no consulta a Yape ni a los bancos.
+
+- Se aceptan varios pagos por separación, hasta completar el precio. Nunca por encima del saldo.
+- **Pendiente** es sin pagos, **parcial** es pagado en parte y **pagado** es completo. En la programación se ven como un círculo vacío, medio lleno o lleno.
+- Los pagos no se editan ni se borran.
+- Si un horario nuevo cuesta menos que lo ya pagado, no se guarda.
+- Una separación cancelada conserva sus pagos y no admite más. Aparece al final de la vista de su día, en "Canceladas con pagos". El sistema no da ese dinero por devuelto.
+
+### Limitaciones conocidas
+
+- Un pago mal registrado no se puede corregir desde el sistema. Conviene anotarlo en las observaciones de la separación.
+- No hay devoluciones: tampoco se puede pasar a un horario más barato que lo pagado.
+- En la repetición semanal, cada fecha tiene su precio y sus pagos. No hay un pago único para toda la serie.
+- No queda guardado qué usuario registró cada pago.
+- En bloques de 30 minutos la programación solo muestra el círculo; el precio está en el detalle.
 
 ## Publicar en internet
 
@@ -91,7 +121,9 @@ cargo clippy --all-targets -- -D warnings
 | `migrations/` | Esquema SQL versionado con `PRAGMA user_version` |
 | `src/app.rs` | Rutas, cabeceras y estado |
 | `src/acceso/` | Usuarios, ingreso, sesiones y órdenes de consola |
-| `src/reservas/` | Validación, SQL, handlers y vistas del panel |
+| `src/reservas/` | Validación, tarifa, SQL, handlers y vistas del panel |
+| `src/pagos/` | Registro e historial de pagos, saldo y estado |
+| `src/dinero.rs` | Importes en céntimos enteros |
 | `src/programacion/` | Vista de día y de semana |
 | `src/plantillas/` | Documento base y datos de la petición HTMX |
 | `src/tiempo.rs` | Fechas, horas y zona `America/Lima` |
