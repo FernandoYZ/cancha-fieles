@@ -64,7 +64,7 @@ a, button, label { touch-action: manipulation; }
 #programa { height: 100dvh; display: grid; grid-template: auto minmax(0, 1fr) auto / minmax(0, 1fr); }
 
 .cabecera {
-  display: grid; grid-template-columns: 1fr auto; align-items: center; gap: .55rem .75rem;
+  display: grid; grid-template-columns: 1fr auto auto; align-items: center; gap: .55rem .35rem;
   padding: calc(.8rem + env(safe-area-inset-top, 0px)) .9rem .5rem; user-select: none;
 }
 .cabecera a:active, .barra > a:active { opacity: .6; }
@@ -83,6 +83,8 @@ a, button, label { touch-action: manipulation; }
 
 .hoy { padding: .55rem 1rem; border-radius: 99px; background: var(--papel); font-weight: 650; font-size: .95rem; }
 .hoy[aria-current] { visibility: hidden; }
+.cuenta { display: grid; place-items: center; width: 2.75rem; height: 2.75rem; margin-right: -.5rem; border-radius: 50%; color: var(--tinta-2); }
+@media (max-width: 22.49rem) { .dia .titulo strong { font-size: 1.4rem; } }
 
 .fechas { grid-column: 1 / -1; display: flex; align-items: center; justify-content: space-between; margin-inline: -.6rem; }
 .flecha { flex: none; display: grid; place-items: center; width: 2.4rem; height: 3rem; border-radius: 10px; color: var(--tinta-2); }
@@ -95,7 +97,8 @@ a, button, label { touch-action: manipulation; }
 .dia-tira[aria-current] span { color: inherit; }
 
 /* On phones, the week header fits its arrows next to the date. */
-.semana .cabecera { grid-template-columns: 1fr auto auto; column-gap: .35rem; }
+/* The session is one tap away in the day view; here there is no room for it. */
+@media (max-width: 63.99rem) { .semana .cuenta { display: none; } }
 .semana .fechas { grid-column: 3; margin: 0 -.6rem 0 0; }
 .semana .hoy { padding: .55rem .8rem; }
 
@@ -293,6 +296,16 @@ a, button, label { touch-action: manipulation; }
 .hoja > :is(h1, p) { padding: 1rem 1.25rem 0; }
 .hoja > .boton { margin: 1.25rem; }
 
+/* ---- Login ---- */
+
+.ingreso { width: min(100%, 24rem); min-height: 100dvh; margin: 0 auto; padding: 1.5rem 1.25rem calc(1.5rem + var(--seguro-abajo)); display: grid; align-content: center; justify-items: center; text-align: center; }
+.ingreso img { border-radius: 18px; }
+.ingreso h1 { margin-top: 1rem; font-size: 1.7rem; font-weight: 800; font-stretch: 108%; letter-spacing: -.015em; line-height: 1.15; }
+.ingreso > p { margin-top: .3rem; color: var(--tinta-2); }
+.ingreso form { width: 100%; margin-top: 1.75rem; display: grid; gap: 1rem; text-align: left; }
+.ingreso .error { margin: 0; padding: .75rem .9rem; border-radius: 10px; background: #fdecea; color: #7a1a14; }
+.ingreso .boton { margin-top: .5rem; }
+
 /* ---- Notices: a popover, so they also show over the open panel ---- */
 
 #aviso {
@@ -324,18 +337,19 @@ html[data-dir]::view-transition-new(rejilla) { animation: entrar .2s ease-out bo
 
 @media (min-width: 64rem) {
   #programa { grid-template: auto minmax(0, 1fr) / minmax(0, 1fr) auto; }
-  .cabecera { display: flex; gap: 1.25rem; padding: .8rem 1.25rem .6rem; }
+  .cabecera { display: flex; gap: .8rem; padding: .8rem 1.25rem .6rem; }
   .cabecera h1 {
     position: static; flex: none; width: auto; height: auto; overflow: visible; clip-path: none;
     padding-right: 1.25rem; border-right: 1px solid var(--linea); font-size: 1rem; font-weight: 750; line-height: 2.2rem;
   }
-  .semana .cabecera { column-gap: 1.25rem; }
   .titulo { min-width: 12rem; }
   .titulo strong { font-size: 1.5rem; }
   .fechas, .semana .fechas { order: 1; margin: 0; }
   .semana .hoy { padding-inline: 1rem; }
   .hoy { order: 2; }
-  .dias { width: 22rem; }
+  .cuenta { order: 2; margin: 0; }
+  .cuenta:hover { background: var(--papel); }
+  .dias { width: 20rem; }
   .flecha:hover, .dia-tira:not([aria-current]):hover { background: var(--papel); }
   .rejilla { grid-area: 2 / 1 / 3 / 3; }
   .lienzo { gap: 1.25rem; padding-right: 1.25rem; }

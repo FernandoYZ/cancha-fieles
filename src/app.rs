@@ -20,6 +20,7 @@ use tower_http::{
 };
 
 use crate::{
+    acceso::{self, Acceso},
     assets,
     error::{self, AppError},
     programacion, reservas,
@@ -32,6 +33,7 @@ pub struct AppState {
     pub ahora: fn() -> DateTime<FixedOffset>,
     /// Tells apart the data revisions of two runs of the server.
     pub arranque: i64,
+    pub acceso: Acceso,
 }
 
 impl AppState {
@@ -40,6 +42,7 @@ impl AppState {
             db,
             ahora,
             arranque: chrono::Utc::now().timestamp_millis(),
+            acceso: Acceso::nuevo(),
         }
     }
 }
@@ -49,7 +52,7 @@ const CSP: &str = "default-src 'self'; style-src 'self' 'unsafe-inline'; img-src
                    base-uri 'none'; form-action 'self'; frame-ancestors 'none'";
 
 pub fn router(state: AppState) -> Router {
-    Router::new()
+    let con_sesion = Router::new()
         .route("/", get(programacion::handler::mostrar))
         .route("/reservas/nueva", get(reservas::handler::nueva))
         .route("/reservas", axum::routing::post(reservas::handler::crear))
@@ -62,6 +65,19 @@ pub fn router(state: AppState) -> Router {
             "/reservas/{id}/cancelar",
             get(reservas::handler::confirmar_cancelacion).post(reservas::handler::cancelar),
         )
+        .route("/cuenta", get(acceso::handler::cuenta))
+        .route_layer(middleware::from_fn_with_state(
+            state.clone(),
+            acceso::requiere_sesion,
+        ));
+
+    Router::new()
+        .merge(con_sesion)
+        .route(
+            "/login",
+            get(acceso::handler::mostrar).post(acceso::handler::ingresar),
+        )
+        .route("/logout", axum::routing::post(acceso::handler::salir))
         .route("/salud", get(salud))
         .fallback(|| async { AppError::NoEncontrado("Esta página no existe.") })
         .layer(middleware::from_fn(mismo_origen))

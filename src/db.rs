@@ -15,7 +15,10 @@ use crate::{config::StartupError, respaldo};
 
 /// Migration files, in order. The position (from 1) is the schema version,
 /// kept in `PRAGMA user_version`.
-const MIGRACIONES: &[&str] = &[include_str!("../migrations/001_inicial.sql")];
+const MIGRACIONES: &[&str] = &[
+    include_str!("../migrations/001_inicial.sql"),
+    include_str!("../migrations/002_usuarios.sql"),
+];
 
 #[derive(Debug, thiserror::Error)]
 pub enum MigracionError {

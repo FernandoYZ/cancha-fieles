@@ -20,9 +20,27 @@ from a phone on the same Wi-Fi: http://192.168.1.20:3300
 
 Si el celular no abre la página, permite el puerto 3300 en el firewall de la laptop. Conviene reservar una IP fija para la laptop en el router, así la dirección no cambia.
 
+Para entrar hace falta un usuario. Créalo antes del primer uso (ver [Usuarios](#usuarios)).
+
 El ejecutable es autónomo: incluye estilos, fuentes y scripts. Los datos se guardan en `datos/`, dentro de la carpeta desde la que se ejecuta.
 
-**Seguridad:** no hay usuarios ni contraseña. Cualquiera conectado a ese Wi-Fi puede ver y cambiar las separaciones. Usa una red privada, no la de clientes, y no publiques el puerto en internet.
+## Usuarios
+
+Se administran desde la terminal de la laptop, en la carpeta del proyecto. Se puede hacer con el sistema abierto.
+
+```bash
+./target/release/cancha-fieles usuario guardar NOMBRE   # crea el usuario o cambia su clave
+./target/release/cancha-fieles usuario listar
+./target/release/cancha-fieles usuario quitar NOMBRE
+```
+
+- La clave se pide dos veces, no se ve al escribirla y necesita 8 caracteres o más.
+- Todos los usuarios pueden hacer lo mismo. No hay roles.
+- La sesión dura 24 horas. Reiniciar el programa las cierra todas.
+- Cambiar la clave de un usuario, o quitarlo, cierra sus sesiones en el momento.
+- Cinco intentos fallidos bloquean ese dispositivo por 15 minutos.
+
+**Seguridad:** el sistema usa `http`, así que las claves viajan sin cifrar por el Wi-Fi. Usa una red privada, no la de clientes, una clave que no se use en otro lado, y no publiques el puerto en internet.
 
 ### Agregar al celular
 
@@ -67,6 +85,7 @@ cargo clippy --all-targets -- -D warnings
 |---|---|
 | `migrations/` | Esquema SQL versionado con `PRAGMA user_version` |
 | `src/app.rs` | Rutas, cabeceras y estado |
+| `src/acceso/` | Usuarios, ingreso, sesiones y órdenes de consola |
 | `src/reservas/` | Validación, SQL, handlers y vistas del panel |
 | `src/programacion/` | Vista de día y de semana |
 | `src/plantillas/` | Documento base y datos de la petición HTMX |

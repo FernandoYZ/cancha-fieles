@@ -254,11 +254,11 @@ async fn las_reservas_siguen_despues_de_reiniciar() {
     let ruta = carpeta.join("canchas.db");
     let abrir = || cancha_fieles::db::abrir(&ruta, &carpeta);
 
-    let app = App::con(abrir().await.unwrap());
+    let app = App::con(abrir().await.unwrap()).await;
     app.reservar(1, "2026-12-28", "09:00", "10:00").await;
     app.db.close().await.unwrap();
 
-    let app = App::con(abrir().await.unwrap());
+    let app = App::con(abrir().await.unwrap()).await;
     let r = app.get("/?vista=dia&fecha=2026-12-28").await;
     assert!(r.cuerpo.contains("CHUNGA"));
     let cruce = app.reservar(1, "2026-12-28", "09:00", "10:00").await;

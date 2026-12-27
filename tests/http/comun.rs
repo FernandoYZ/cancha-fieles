@@ -5,7 +5,10 @@ use axum::{
     body::{Body, to_bytes},
     http::{HeaderMap, Request, StatusCode, header},
 };
-use cancha_fieles::app::{self, AppState};
+use cancha_fieles::{
+    acceso::consola,
+    app::{self, AppState},
+};
 use chrono::{DateTime, FixedOffset};
 use tokio_rusqlite::{Connection, rusqlite};
 use tower::ServiceExt;
@@ -18,7 +21,12 @@ pub fn reloj() -> DateTime<FixedOffset> {
 pub struct App {
     pub router: Router,
     pub db: Connection,
+    /// Session sent with every request; empty to act as a stranger.
+    pub cookie: String,
 }
+
+pub const USUARIO: &str = "ana";
+pub const CLAVE: &str = "pelota-roja-7";
 
 pub struct Respuesta {
     pub estado: StatusCode,
@@ -32,21 +40,53 @@ impl Respuesta {
             .get(nombre)
             .map_or("", |v| v.to_str().unwrap())
     }
+
+    /// `name=value` of the session cookie, as the browser sends it back.
+    pub fn sesion(&self) -> String {
+        let cookie = self.cabecera("set-cookie");
+        cookie.split(';').next().unwrap_or_default().to_owned()
+    }
 }
 
 impl App {
     pub async fn nueva() -> Self {
-        Self::con(cancha_fieles::db::en_memoria().await.unwrap())
+        Self::con(cancha_fieles::db::en_memoria().await.unwrap()).await
     }
 
-    pub fn con(db: Connection) -> Self {
+    /// Logged in as [`USUARIO`].
+    pub async fn con(db: Connection) -> Self {
+        let mut app = Self::sin_sesion(db).await;
+        let r = app.ingresar(USUARIO, CLAVE).await;
+        app.cookie = r.sesion();
+        assert!(!app.cookie.is_empty(), "login failed: {}", r.cuerpo);
+        app
+    }
+
+    pub async fn sin_sesion(db: Connection) -> Self {
+        consola::guardar(&db, USUARIO, CLAVE).await.unwrap();
         Self {
             router: app::router(AppState::new(db.clone(), reloj)),
             db,
+            cookie: String::new(),
         }
     }
 
-    pub async fn enviar(&self, request: Request<Body>) -> Respuesta {
+    /// POST of the login form, without HTMX.
+    pub async fn ingresar(&self, usuario: &str, clave: &str) -> Respuesta {
+        self.enviar(
+            Request::post("/login")
+                .header(header::CONTENT_TYPE, "application/x-www-form-urlencoded")
+                .body(Body::from(format!("usuario={usuario}&clave={clave}")))
+                .unwrap(),
+        )
+        .await
+    }
+
+    pub async fn enviar(&self, mut request: Request<Body>) -> Respuesta {
+        if !self.cookie.is_empty() {
+            let cookie = self.cookie.parse().unwrap();
+            request.headers_mut().insert(header::COOKIE, cookie);
+        }
         let r = self.router.clone().oneshot(request).await.unwrap();
         let (partes, cuerpo) = r.into_parts();
         let bytes = to_bytes(cuerpo, usize::MAX).await.unwrap();

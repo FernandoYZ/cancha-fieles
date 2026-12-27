@@ -1,6 +1,7 @@
 //! Local web system to book three sports courts: one binary, one SQLite file,
 //! pages rendered on the server and updated in place with HTMX.
 
+pub mod acceso;
 pub mod app;
 mod assets;
 pub mod config;

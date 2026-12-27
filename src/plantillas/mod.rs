@@ -72,3 +72,19 @@ pub(crate) fn aviso_oob(mensaje: &str) -> Markup {
 pub(crate) fn aviso_error(mensaje: &str) -> Markup {
     html! { p.error role="alert" { (mensaje) } }
 }
+
+/// Title and close button of the panel. Without JavaScript the button is a plain link
+/// back to the schedule.
+pub(crate) fn encabezado(titulo: &str, volver: &str) -> Markup {
+    html! {
+        header.panel-cabecera {
+            h2 #panel-titulo { (titulo) }
+            a.cerrar href=(volver) data-cerrar aria-label="Cerrar" {
+                svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor"
+                    stroke-width="2.25" stroke-linecap="round" aria-hidden="true" {
+                    path d="M6 6l12 12M18 6L6 18" {}
+                }
+            }
+        }
+    }
+}

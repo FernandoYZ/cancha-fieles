@@ -4,6 +4,7 @@
 
 - Axum, Maud y SQLite con una sola conexión en WAL y transacciones `IMMEDIATE`.
 - Módulos por funcionalidad, sin ORM ni traits de repositorio.
+- Ingreso con usuario y clave: Argon2id, sesión de 24 horas en una cookie firmada, límite de 5 fallos en 15 minutos.
 - Archivos embebidos con URL según su contenido, respuestas dinámicas `no-store`, copias diarias con `VACUUM INTO` y apagado ordenado.
 
 ## Distinto de `cnsv-kiosco`
@@ -13,6 +14,11 @@
 | Navegación | Router propio en `app.js` (unas 820 líneas) | HTMX; `app.js` solo cubre panel, avisos, scroll, gestos y la hora tocada |
 | Estilos | Tailwind | CSS directo, sin herramientas |
 | Edición simultánea | La última gana | Columna `version`: se avisa y no se pisa |
+| Usuarios | Se editan en la base | Orden `cancha-fieles usuario` |
+| Permisos | `puede_editar` | Ninguno: todos pueden lo mismo |
+| Cambio de clave | Las sesiones siguen | Cierra las sesiones: el hash forma parte de la firma |
+| CSRF | Token en cada formulario | Cabecera `Origin` y cookie `SameSite=Lax` |
+| IP del límite de intentos | `X-Forwarded-For`, por el proxy | La de la conexión; no hay proxy y la cabecera se puede falsificar |
 | Zona horaria | La del sistema operativo | Lima fija (UTC-5, sin horario de verano) |
 
 ## Modelo de datos
@@ -30,8 +36,8 @@
 
 ## Propuestas futuras (no implementadas)
 
-- PIN de acceso, si el Wi-Fi se comparte con clientes.
-- HTTPS local, para instalarla como app en Android.
+- HTTPS local, para cifrar las claves en el Wi-Fi e instalarla como app en Android.
+- Guardar qué usuario registró, modificó o canceló cada separación.
 - Modificar una serie completa. Hoy se cancela desde una fecha y se crea otra.
 - Sugerir responsables ya usados al escribir.
 - Pantalla para cambiar nombres de canchas u horario de atención.

@@ -82,6 +82,11 @@ fn navegacion(p: &Programa) -> Markup {
     html! {
         a.hoy href=(url(p.vista, p.hoy)) data-dir=(direccion(p.fecha, p.hoy))
             aria-current=[en_hoy.then_some("date")] { "Hoy" }
+        a.cuenta href="/cuenta" aria-label="Tu sesión"
+            hx-target="#panel-contenido" hx-swap="innerHTML"
+            hx-push-url="false" hx-replace-url="false" hx-sync="#panel-contenido:replace" {
+            (icono("M12 12a4 4 0 1 0 0-8 4 4 0 0 0 0 8zM4.5 20.5c.8-3.6 3.8-5.5 7.5-5.5s6.7 1.9 7.5 5.5"))
+        }
         nav.fechas aria-label="Fechas" {
             a.flecha href=(ir(-7)) data-dir="atras" aria-label="Semana anterior" { (icono("M15 5l-7 7 7 7")) }
             @if p.vista == Vista::Dia { (tira_de_dias(p, lunes)) }

@@ -4,6 +4,7 @@ use std::{
 };
 
 use cancha_fieles::{
+    acceso::consola::{self, Orden},
     app::{self, AppState},
     config::{Config, StartupError},
     db, respaldo, tiempo,
@@ -13,11 +14,30 @@ use tracing_subscriber::EnvFilter;
 
 #[tokio::main]
 async fn main() -> ExitCode {
+    let argumentos: Vec<String> = std::env::args().skip(1).collect();
+    // A console order shows its own result, without the server's messages.
+    let nivel = if argumentos.is_empty() {
+        "info"
+    } else {
+        "warn"
+    };
     tracing_subscriber::fmt()
         .with_env_filter(
-            EnvFilter::try_from_default_env().unwrap_or_else(|_| EnvFilter::new("info")),
+            EnvFilter::try_from_default_env().unwrap_or_else(|_| EnvFilter::new(nivel)),
         )
         .init();
+    if !argumentos.is_empty() {
+        return match ejecutar(&argumentos).await {
+            Ok(mensaje) => {
+                println!("{mensaje}");
+                ExitCode::SUCCESS
+            }
+            Err(error) => {
+                eprintln!("{error}");
+                ExitCode::FAILURE
+            }
+        };
+    }
     match run().await {
         Ok(()) => ExitCode::SUCCESS,
         Err(err) => {
@@ -25,6 +45,16 @@ async fn main() -> ExitCode {
             ExitCode::FAILURE
         }
     }
+}
+
+async fn ejecutar(argumentos: &[String]) -> Result<String, Box<dyn std::error::Error>> {
+    // Before opening the database: a typing mistake must not create one.
+    let orden = Orden::leer(argumentos)?;
+    let config = Config::desde_entorno()?;
+    let db = db::abrir(&config.base, &config.respaldos).await?;
+    let mensaje = orden.ejecutar(&db).await?;
+    db.close().await?;
+    Ok(mensaje)
 }
 
 async fn run() -> Result<(), StartupError> {
@@ -41,9 +71,17 @@ async fn run() -> Result<(), StartupError> {
         );
     }
 
+    if !consola::hay_usuarios(&db).await? {
+        tracing::warn!(
+            "no users yet, nobody can log in: run `cancha-fieles usuario guardar NOMBRE`"
+        );
+    }
+
     axum::serve(
         listener,
-        app::router(AppState::new(db.clone(), tiempo::ahora)),
+        // Address of each device, for the limit of failed logins.
+        app::router(AppState::new(db.clone(), tiempo::ahora))
+            .into_make_service_with_connect_info::<SocketAddr>(),
     )
     .with_graceful_shutdown(senal_de_apagado())
     .await?;
