@@ -15,11 +15,12 @@ Objetivo: sistema web local para separar horarios en tres canchas. Rama `feat/pr
 Supuestos (no confirmados): horario de 6:00 a 24:00; noche desde las 18:00, según los colores del Excel; no se crean separaciones en fechas pasadas.
 
 ## Tasks
-- [ ] T1 Base: configuración, SQLite, migraciones, respaldos, dominio y repositorio (S2-S5, S7), inline
-- [ ] T2 Web: rutas, vistas Maud, HTMX, estilos (S1-S6), inline
-- [ ] T3 Pruebas HTTP, recorrido en navegador, documentación (S8), inline
+- [x] T1 Base: configuración, SQLite, migraciones, respaldos, dominio y repositorio (S2-S5, S7), inline
+- [x] T2 Web: rutas, vistas Maud, HTMX, estilos (S1-S6), inline
+- [x] T3 Pruebas HTTP, recorrido en navegador, documentación (S8), inline
 
 ## Log
+- L3 (2026-12-27) Evidencia: 35 pruebas (10 unitarias, 25 HTTP) y clippy sin avisos; recorrido en Chromium 22/22 (celular 360 px, tablet, laptop 1366 px y sin JavaScript). Las pruebas se escribieron después del código: proyecto nuevo, sin comportamiento previo que fijar. No probado en un teléfono físico ni en Safari. RDD desactivado por el usuario: sin revisión nativa.
 - L2 (2026-12-27) A la pregunta sobre horarios fijos del Excel, el usuario eligió "Repetir por semanas (Recommended)".
 - L1 (2026-12-27) Pedido original, textual:
 

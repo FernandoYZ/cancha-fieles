@@ -1,0 +1,79 @@
+# Cancha Fieles
+
+Sistema web local para separar horarios en tres canchas. Un solo programa, una base SQLite, sin internet ni servicios externos. Se usa desde la laptop donde corre y desde cualquier celular conectado al mismo Wi-Fi.
+
+## Ejecutar
+
+Requisito para compilar: Rust 1.100.1 (`rust-toolchain.toml` lo selecciona) y un compilador de C para SQLite.
+
+```bash
+cargo build --release
+./target/release/cancha-fieles
+```
+
+Al iniciar, el programa crea la base si no existe y muestra las direcciones:
+
+```
+listening on http://localhost:3300
+from a phone on the same Wi-Fi: http://192.168.1.20:3300
+```
+
+Si el celular no abre la página, permite el puerto 3300 en el firewall de la laptop. Conviene reservar una IP fija para la laptop en el router, así la dirección no cambia.
+
+El ejecutable es autónomo: incluye estilos, fuentes y scripts. Los datos se guardan en `datos/`, dentro de la carpeta desde la que se ejecuta.
+
+**Seguridad:** no hay usuarios ni contraseña. Cualquiera conectado a ese Wi-Fi puede ver y cambiar las separaciones. Usa una red privada, no la de clientes, y no publiques el puerto en internet.
+
+### Agregar al celular
+
+Abre la dirección y elige "Agregar a pantalla de inicio". En iPhone se abre a pantalla completa. En Android, por usar `http` en la red local, Chrome crea un acceso directo que conserva la barra del navegador; para instalarla como app haría falta HTTPS.
+
+## Configuración
+
+Variables de entorno, todas opcionales:
+
+| Variable | Valor por defecto | Uso |
+|---|---|---|
+| `CANCHA_DIRECCION` | `0.0.0.0:3300` | `127.0.0.1:3300` limita el acceso a la laptop |
+| `CANCHA_BASE` | `datos/canchas.db` | Archivo SQLite |
+| `CANCHA_RESPALDOS` | `datos/respaldos` | Carpeta de copias |
+| `RUST_LOG` | `info` | Nivel de registro |
+
+## Copias de seguridad
+
+El programa guarda una copia por día (`canchas-AAAA-MM-DD.db`) y conserva las últimas 30. También copia la base antes de cada migración. Están en el mismo disco: copia la carpeta a un USB o a la nube con regularidad.
+
+Para restaurar, detén el programa (Ctrl+C), mueve a otra carpeta `canchas.db`, `canchas.db-wal` y `canchas.db-shm`, y copia el respaldo elegido como `datos/canchas.db`.
+
+## Reglas
+
+- Horario de 6:00 am a 12:00 am, en bloques de 30 minutos. La noche empieza a las 6:00 pm.
+- Dos separaciones activas no pueden cruzarse en la misma cancha.
+- No se crean separaciones en fechas pasadas.
+- La repetición semanal crea una separación por fecha, hasta un año. Si una sola está ocupada, no se registra ninguna y se muestran los cruces.
+- Modificar cambia solo esa fecha. Cancelar permite elegir esa fecha, o esa y las siguientes.
+- Cancelar conserva el registro y libera el horario.
+- Si dos personas editan la misma separación, la segunda recibe un aviso y no pisa el cambio.
+
+## Desarrollo
+
+```bash
+cargo run          # en modo debug, CSS y JS se leen del disco
+cargo test
+cargo clippy --all-targets -- -D warnings
+```
+
+| Ruta | Contenido |
+|---|---|
+| `migrations/` | Esquema SQL versionado con `PRAGMA user_version` |
+| `src/app.rs` | Rutas, cabeceras y estado |
+| `src/reservas/` | Validación, SQL, handlers y vistas del panel |
+| `src/programacion/` | Vista de día y de semana |
+| `src/plantillas/` | Documento base y datos de la petición HTMX |
+| `src/tiempo.rs` | Fechas, horas y zona `America/Lima` |
+| `public/` | CSS, JavaScript, fuente e íconos, sin paso de compilación |
+| `tests/http/` | Pruebas de la aplicación completa por HTTP |
+
+Decisiones y propuestas futuras: [docs/decisiones.md](docs/decisiones.md).
+
+Terceros: [htmx](https://htmx.org) 2.0.11 (0BSD) y la fuente [Archivo](https://github.com/Omnibus-Type/Archivo) (OFL 1.1).
