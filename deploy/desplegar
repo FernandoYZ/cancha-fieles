@@ -12,7 +12,7 @@ servidor=${1:-}
 [[ -n $servidor && $servidor != -* ]] || { echo "uso: deploy/desplegar SERVIDOR" >&2; exit 2; }
 [[ -z $(git status --porcelain) ]] || { echo "hay cambios sin commit" >&2; exit 1; }
 
-cargo test --locked --quiet
+cargo test --locked --quiet </dev/null
 cargo build --release --locked
 
 paquete=$(mktemp -d)
@@ -20,17 +20,22 @@ remoto=
 limpiar() {
 	rm -rf -- "$paquete"
 	# shellcheck disable=SC2029 # the path was created by the server
-	[[ -z $remoto ]] || ssh "$servidor" "rm -rf -- '$remoto'" || true
+	[[ -z $remoto ]] || ssh -n "$servidor" "rm -rf -- '$remoto'" || true
 }
 trap limpiar EXIT
 
 cp target/release/cancha-fieles deploy/{instalar,cancha-usuario,cancha-fieles.service,nginx-cancha-fieles} "$paquete"
-if ! ssh "$servidor" "test -d /opt/cancha-fieles/datos" && [[ -f datos/canchas.db ]]; then
+if ! ssh -n "$servidor" "test -d /opt/cancha-fieles/datos" && [[ -f datos/canchas.db ]]; then
 	# Consistent copy, also while the local program is open.
 	sqlite3 datos/canchas.db "VACUUM INTO '$paquete/canchas.db'"
 fi
 
-remoto=$(ssh "$servidor" mktemp -d /tmp/cancha-fieles.XXXXXX)
+remoto=$(ssh -n "$servidor" mktemp -d /tmp/cancha-fieles.XXXXXX)
 [[ $remoto =~ ^/tmp/cancha-fieles\.[A-Za-z0-9]+$ ]] || { remoto=; echo "respuesta inesperada del servidor" >&2; exit 1; }
-scp -q "$paquete"/* "$servidor:$remoto/"
-ssh -t "$servidor" "sudo bash '$remoto/instalar'"
+scp -q "$paquete"/* "$servidor:$remoto/" </dev/null
+if [[ -t 0 ]]; then
+	ssh -t "$servidor" "sudo bash '$remoto/instalar'"
+else
+	# Without a terminal, the sudo password comes through standard input.
+	ssh "$servidor" "sudo -S -p '' bash '$remoto/instalar'"
+fi
