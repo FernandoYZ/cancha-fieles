@@ -157,6 +157,13 @@ pub fn fecha_larga(fecha: NaiveDate) -> String {
     )
 }
 
+/// `dom 27 dic 2026, 10:10 am`.
+pub fn momento(m: &DateTime<FixedOffset>) -> String {
+    let minuto = u16::try_from(m.hour() * 60 + m.minute()).expect("a day has 1440 minutes");
+    let fecha = m.date_naive();
+    format!("{} {}, {}", fecha_corta(fecha), fecha.year(), hora(minuto))
+}
+
 /// `4 al 10 ene 2027`, `30 nov al 6 dic 2026`, `28 dic 2026 al 3 ene 2027`.
 pub fn semana(lunes: NaiveDate) -> String {
     let domingo = sumar_dias(lunes, 6);
@@ -211,6 +218,8 @@ mod tests {
         assert_eq!(rango(1320, 1440), "10:00 pm a 12:00 am");
         assert_eq!(rango(360, 1440), "6:00 am a 12:00 am");
         assert_eq!(hora(1440), "12:00 am");
+        let noche = DateTime::parse_from_rfc3339("2027-01-04T21:05:09-05:00").unwrap();
+        assert_eq!(momento(&noche), "lun 4 ene 2027, 9:05 pm");
         assert_eq!(
             [30, 120, 210].map(duracion),
             ["30 min", "2 h", "3 h 30 min"]

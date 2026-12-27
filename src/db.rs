@@ -18,6 +18,7 @@ use crate::{config::StartupError, respaldo};
 const MIGRACIONES: &[&str] = &[
     include_str!("../migrations/001_inicial.sql"),
     include_str!("../migrations/002_usuarios.sql"),
+    include_str!("../migrations/003_pagos.sql"),
 ];
 
 #[derive(Debug, thiserror::Error)]
@@ -114,4 +115,77 @@ fn migrar(c: &mut rusqlite::Connection, respaldos: Option<&Path>) -> Result<(), 
         tracing::info!(version, "migration applied");
     }
     Ok(())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::reservas::{repositorio, tarifa};
+
+    /// A database of the first delivery, with bookings and users.
+    fn primera_entrega() -> rusqlite::Connection {
+        let c = rusqlite::Connection::open_in_memory().unwrap();
+        c.pragma_update(None, "foreign_keys", "ON").unwrap();
+        for sql in &MIGRACIONES[..2] {
+            c.execute_batch(sql).unwrap();
+        }
+        c.pragma_update(None, "user_version", 2).unwrap();
+        // Every possible time, one per date; one in three is cancelled.
+        c.execute_batch(
+            "WITH RECURSIVE m(n) AS (SELECT 360 UNION ALL SELECT n + 30 FROM m WHERE n < 1440)
+             INSERT INTO reserva (cancha_id, responsable, fecha, hora_inicio, hora_fin, estado,
+                                  version, created_at, updated_at)
+             SELECT 1, 'R', date('2026-01-01', '+' || (row_number() OVER () - 1) || ' days'), a.n, b.n,
+                    iif(a.n % 90 = 0, 'cancelada', 'activa'), 3, 'creada', 'cambiada'
+             FROM m a JOIN m b ON b.n > a.n;
+             DELETE FROM reserva WHERE id = 5;",
+        )
+        .unwrap();
+        c
+    }
+
+    fn sin_precio(c: &rusqlite::Connection) -> String {
+        c.query_row(
+            "SELECT group_concat(concat_ws('|', id, cancha_id, serie_id, responsable, fecha, hora_inicio,
+                    hora_fin, observaciones, estado, version, created_at, updated_at), char(10)) FROM reserva",
+            [],
+            |r| r.get(0),
+        )
+        .unwrap()
+    }
+
+    #[test]
+    fn migrar_pone_precio_a_lo_guardado_y_no_cambia_nada_mas() {
+        let mut c = primera_entrega();
+        let antes = sin_precio(&c);
+        migrar(&mut c, None).unwrap();
+        assert_eq!(sin_precio(&c), antes);
+
+        let ids: Vec<i64> = c
+            .prepare("SELECT id FROM reserva")
+            .unwrap()
+            .query_map([], |r| r.get(0))
+            .unwrap()
+            .collect::<Result<_, _>>()
+            .unwrap();
+        assert_eq!(ids.len(), 36 * 37 / 2 - 1);
+        for id in ids {
+            let r = repositorio::buscar(&c, id).unwrap();
+            // The SQL of the migration and the program agree on every time.
+            assert_eq!(r.precio, tarifa::precio(r.inicio, r.fin), "{r:?}");
+        }
+        let pagos: i64 = c
+            .query_row("SELECT COUNT(*) FROM pagos", [], |r| r.get(0))
+            .unwrap();
+        assert_eq!(pagos, 0, "no payment is made up");
+
+        // Running it again does nothing.
+        c.execute_batch("UPDATE reserva SET precio_total = 100 WHERE id = 1")
+            .unwrap();
+        migrar(&mut c, None).unwrap();
+        assert_eq!(
+            repositorio::buscar(&c, 1).unwrap().precio.to_string(),
+            "S/1"
+        );
+    }
 }

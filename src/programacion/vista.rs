@@ -3,6 +3,7 @@ use maud::{Markup, html};
 
 use super::{Programa, Vista, url};
 use crate::{
+    pagos::vista::indicador,
     plantillas,
     reservas::modelo::{Cancha, Reserva},
     tiempo::{self, APERTURA, CIERRE, INTERVALO, NOCHE},
@@ -37,6 +38,7 @@ pub(super) fn programa(p: &Programa) -> Markup {
                     (eje())
                     @for cancha in &p.canchas { (tablero(p, cancha)) }
                 }
+                @if !p.canceladas.is_empty() { (canceladas(p)) }
             }
             (barra(p))
         }
@@ -149,6 +151,27 @@ fn barra(p: &Programa) -> Markup {
                 "Separar"
             }
             (opcion(Vista::Semana, "Semana", "M4 5h4v14H4zM10 5h4v14h-4zM16 5h4v14h-4z"))
+        }
+    }
+}
+
+/// The only way back to a cancelled booking: its time is free again, but the
+/// money received has to stay in sight.
+fn canceladas(p: &Programa) -> Markup {
+    html! {
+        section.canceladas {
+            h2 { "Canceladas con pagos" }
+            ul {
+                @for r in &p.canceladas {
+                    li {
+                        a href={ "/reservas/" (r.id) } {
+                            strong { (r.responsable) }
+                            span { (r.cancha) ", " (tiempo::rango(r.inicio, r.fin)) }
+                            span { "Pagado: " (r.pagado) }
+                        }
+                    }
+                }
+            }
         }
     }
 }
@@ -271,17 +294,27 @@ fn hueco(p: &Programa, cancha: &Cancha, dia: NaiveDate, desde: u16, hasta: u16) 
 fn ocupado(r: &Reserva) -> Markup {
     let intervalos = (r.fin - r.inicio) / INTERVALO;
     let rango = tiempo::rango(r.inicio, r.fin);
+    let estado = r.estado_pago();
     let descripcion = format!(
-        "{}: {}, {}, {rango}",
+        "{}: {}, {}, {rango}, {}, {}",
         r.responsable,
         r.cancha,
-        tiempo::fecha_corta(r.fecha)
+        tiempo::fecha_corta(r.fecha),
+        r.precio,
+        estado.clave()
     );
     html! {
-        a.ocupado href={ "/reservas/" (r.id) } style={ "grid-row:span " (intervalos) }
+        a.ocupado.corto[intervalos == 1] href={ "/reservas/" (r.id) } style={ "--intervalos-r:" (intervalos) }
             title=(descripcion) aria-label=(descripcion) {
             strong { (r.responsable) }
-            @if intervalos > 1 { span { (rango) } }
+            // In half an hour there is only room for the state, next to the name.
+            span.cobro {
+                (indicador(estado))
+                @if intervalos > 1 { (r.precio) " " span.palabra { (estado.nombre()) } }
+            }
+            // Last, because it is what the stylesheet hides when a long name
+            // needs the space: the position of the card already tells the time.
+            @if intervalos > 1 { span.rango { (rango) } }
         }
     }
 }

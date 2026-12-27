@@ -9,7 +9,9 @@ use tokio_rusqlite::rusqlite::{
 use super::{
     formulario::NuevaReserva,
     modelo::{Alcance, Cancha, Cruce, DatosReserva, Estado, Reserva},
+    tarifa,
 };
+use crate::dinero::Centimos;
 
 #[derive(Debug, thiserror::Error)]
 pub enum ReservaError {
@@ -23,12 +25,17 @@ pub enum ReservaError {
     Cancelada,
     #[error("the booking changed since it was read")]
     Desactualizada,
+    #[error("the payments are larger than the new price")]
+    Excedente { precio: Centimos, pagado: Centimos },
+    #[error("the price changes and the user has not seen it")]
+    PrecioSinConfirmar { antes: Centimos, ahora: Centimos },
     #[error(transparent)]
     Sqlite(#[from] rusqlite::Error),
 }
 
 const COLUMNAS: &str = "r.id, r.cancha_id, c.nombre, r.serie_id, r.responsable, r.fecha,
-    r.hora_inicio, r.hora_fin, r.observaciones, r.estado, r.version";
+    r.hora_inicio, r.hora_fin, r.observaciones, r.estado, r.version, r.precio_total,
+    (SELECT COALESCE(SUM(p.monto), 0) FROM pagos p WHERE p.reserva_id = r.id)";
 
 fn fecha(fila: &Row<'_>, columna: usize) -> rusqlite::Result<NaiveDate> {
     let texto: String = fila.get(columna)?;
@@ -55,6 +62,8 @@ fn reserva(fila: &Row<'_>) -> rusqlite::Result<Reserva> {
             Estado::Cancelada
         },
         version: fila.get(10)?,
+        precio: fila.get(11)?,
+        pagado: fila.get(12)?,
     })
 }
 
@@ -84,6 +93,18 @@ pub fn activas_entre(
     .collect()
 }
 
+/// Cancelled bookings of a date that keep payments in their history.
+pub fn canceladas_con_pagos(c: &Connection, dia: NaiveDate) -> rusqlite::Result<Vec<Reserva>> {
+    c.prepare_cached(&format!(
+        "SELECT {COLUMNAS} FROM reserva r JOIN cancha c ON c.id = r.cancha_id
+         WHERE r.estado = 'cancelada' AND r.fecha = ?1
+           AND EXISTS (SELECT 1 FROM pagos p WHERE p.reserva_id = r.id)
+         ORDER BY r.hora_inicio, r.cancha_id"
+    ))?
+    .query_map([dia.to_string()], reserva)?
+    .collect()
+}
+
 /// # Errors
 ///
 /// `NoEncontrada` when no booking has that id. Cancelled ones are returned.
@@ -107,6 +128,17 @@ pub fn siguientes(c: &Connection, r: &Reserva) -> rusqlite::Result<Option<(i64, 
          WHERE serie_id = ?1 AND fecha >= ?2 AND estado = 'activa'",
         params![serie, r.fecha.to_string()],
         |fila| Ok(Some((fila.get(0)?, fecha(fila, 1)?))),
+    )
+}
+
+/// How many of the bookings counted by [`siguientes`] have payments.
+pub fn siguientes_con_pagos(c: &Connection, r: &Reserva) -> rusqlite::Result<i64> {
+    c.query_row(
+        "SELECT COUNT(*) FROM reserva r
+         WHERE serie_id = ?1 AND fecha >= ?2 AND estado = 'activa'
+           AND EXISTS (SELECT 1 FROM pagos p WHERE p.reserva_id = r.id)",
+        params![r.serie_id, r.fecha.to_string()],
+        |fila| fila.get(0),
     )
 }
 
@@ -142,12 +174,13 @@ pub fn crear(
     exigir_libre(&tx, d, &nueva.fechas, None)?;
 
     let repite = nueva.fechas.len() > 1;
+    let precio = tarifa::precio(d.inicio, d.fin);
     let mut primera = None;
     for dia in &nueva.fechas {
         tx.prepare_cached(
             "INSERT INTO reserva (cancha_id, serie_id, responsable, fecha, hora_inicio, hora_fin,
-                                  observaciones, created_at, updated_at)
-             VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?8)",
+                                  observaciones, created_at, updated_at, precio_total)
+             VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?8, ?9)",
         )?
         .execute(params![
             d.cancha_id,
@@ -157,7 +190,8 @@ pub fn crear(
             d.inicio,
             d.fin,
             d.observaciones,
-            marca(ahora)
+            marca(ahora),
+            precio
         ])?;
         if primera.is_none() {
             let id = tx.last_insert_rowid();
@@ -172,16 +206,20 @@ pub fn crear(
     Ok(primera)
 }
 
-/// Changes one booking. `version` is the one the user was looking at.
+/// Changes one booking and keeps its payments. `version` is the one the user
+/// was looking at, and `precio_visto` the new price shown before saving: it is
+/// only compared, the price saved is always computed here.
 ///
 /// # Errors
 ///
 /// `Ocupado` when another booking has that time; `Desactualizada` when
-/// someone else changed this one in the meantime.
+/// someone else changed this one in the meantime; `Excedente` when more was
+/// paid than the new price; `PrecioSinConfirmar` when it was not shown.
 pub fn modificar(
     c: &mut Connection,
     id: i64,
     version: i64,
+    precio_visto: Option<Centimos>,
     d: &DatosReserva,
     ahora: DateTime<FixedOffset>,
 ) -> Result<(), ReservaError> {
@@ -194,9 +232,22 @@ pub fn modificar(
         exigir_cancha(&tx, d.cancha_id)?;
     }
     exigir_libre(&tx, d, &[d.fecha], Some(id))?;
+    let precio = actual.precio_en(d.fecha, d.inicio, d.fin);
+    if actual.pagado > precio {
+        return Err(ReservaError::Excedente {
+            precio,
+            pagado: actual.pagado,
+        });
+    }
+    if precio != actual.precio && precio_visto != Some(precio) {
+        return Err(ReservaError::PrecioSinConfirmar {
+            antes: actual.precio,
+            ahora: precio,
+        });
+    }
     tx.execute(
         "UPDATE reserva SET cancha_id = ?2, responsable = ?3, fecha = ?4, hora_inicio = ?5,
-                hora_fin = ?6, observaciones = ?7, updated_at = ?8, version = version + 1
+                hora_fin = ?6, observaciones = ?7, updated_at = ?8, precio_total = ?9, version = version + 1
          WHERE id = ?1",
         params![
             id,
@@ -206,7 +257,8 @@ pub fn modificar(
             d.inicio,
             d.fin,
             d.observaciones,
-            marca(ahora)
+            marca(ahora),
+            precio
         ],
     )?;
     tx.commit()?;
@@ -243,8 +295,11 @@ fn marca(ahora: DateTime<FixedOffset>) -> String {
     ahora.to_rfc3339_opts(SecondsFormat::Secs, false)
 }
 
-fn buscar_activa(tx: &Transaction<'_>, id: i64) -> Result<Reserva, ReservaError> {
-    let r = buscar(tx, id)?;
+/// # Errors
+///
+/// `NoEncontrada`, or `Cancelada` when it no longer accepts changes.
+pub fn buscar_activa(c: &Connection, id: i64) -> Result<Reserva, ReservaError> {
+    let r = buscar(c, id)?;
     match r.estado {
         Estado::Activa => Ok(r),
         Estado::Cancelada => Err(ReservaError::Cancelada),

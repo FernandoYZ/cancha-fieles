@@ -10,13 +10,15 @@ use serde::Deserialize;
 
 use super::{
     formulario::{Errores, Formulario},
-    modelo::{Alcance, Cancha, Cruce, Estado, Reserva},
+    modelo::{Alcance, Cruce, Reserva},
     repositorio::{self, ReservaError},
     vista,
 };
 use crate::{
     app::AppState,
+    dinero::Centimos,
     error::AppError,
+    pagos,
     plantillas::{self, htmx::Htmx},
     programacion::{self, Vista},
     tiempo::{self, APERTURA, CIERRE, INTERVALO},
@@ -43,7 +45,7 @@ pub(crate) struct Cancelacion {
 }
 
 /// Shows a screen in the panel (HTMX) or as a page of its own.
-fn panel(htmx: &Htmx, titulo: &str, contenido: Markup) -> Response {
+pub(crate) fn panel(htmx: &Htmx, titulo: &str, contenido: Markup) -> Response {
     if htmx.fragmento {
         contenido.into_response()
     } else {
@@ -88,6 +90,21 @@ pub(crate) async fn nueva(
     Ok(panel(&htmx, "Nueva separación", contenido))
 }
 
+/// `GET /reservas/precio`: price of the time chosen in the form.
+pub(crate) async fn precio_nueva(Query(formulario): Query<Formulario>) -> Markup {
+    vista::cotizacion(formulario.cotizar(None))
+}
+
+/// `GET /reservas/{id}/precio`: same, compared with the stored booking.
+pub(crate) async fn precio_cambio(
+    State(state): State<AppState>,
+    Path(id): Path<i64>,
+    Query(formulario): Query<Formulario>,
+) -> Result<Markup, AppError> {
+    let actual = buscar(&state, id).await?;
+    Ok(vista::cotizacion(formulario.cotizar(Some(&actual))))
+}
+
 /// `POST /reservas`
 pub(crate) async fn crear(
     State(state): State<AppState>,
@@ -122,9 +139,23 @@ pub(crate) async fn detalle(
     Path(id): Path<i64>,
     htmx: Htmx,
 ) -> Result<Response, AppError> {
-    let (reserva, serie) = leer_con_serie(&state, id).await?;
-    let contenido = vista::detalle(&reserva, serie);
+    let (reserva, contenido) = leer_detalle(&state, id).await?;
     Ok(panel(&htmx, &reserva.responsable, contenido))
+}
+
+/// The booking and its detail screen, with the payments up to now.
+pub(crate) async fn leer_detalle(state: &AppState, id: i64) -> Result<(Reserva, Markup), AppError> {
+    let (reserva, serie, historial) = state
+        .db
+        .call(move |c| {
+            let reserva = repositorio::buscar(c, id)?;
+            let serie = repositorio::siguientes(c, &reserva)?;
+            Ok((reserva, serie, pagos::repositorio::de_reserva(c, id)?))
+        })
+        .await
+        .map_err(desenvolver)?;
+    let contenido = vista::detalle(&reserva, serie, &historial);
+    Ok((reserva, contenido))
 }
 
 /// `GET /reservas/{id}/editar`
@@ -137,17 +168,14 @@ pub(crate) async fn editar(
         .db
         .call(move |c| {
             Ok::<_, ReservaError>((
-                repositorio::buscar(c, id)?,
+                repositorio::buscar_activa(c, id)?,
                 repositorio::canchas_activas(c)?,
             ))
         })
         .await
         .map_err(desenvolver)?;
-    if reserva.estado == Estado::Cancelada {
-        return Err(ReservaError::Cancelada.into());
-    }
     let contenido = vista::formulario(
-        Some(id),
+        Some(&reserva),
         &canchas,
         &Formulario::desde_reserva(&reserva),
         &Errores::default(),
@@ -163,11 +191,7 @@ pub(crate) async fn modificar(
     Form(formulario): Form<Formulario>,
 ) -> Result<Response, AppError> {
     let ahora = (state.ahora)();
-    let actual = state
-        .db
-        .call(move |c| repositorio::buscar(c, id))
-        .await
-        .map_err(desenvolver)?;
+    let actual = buscar(&state, id).await?;
     let datos = match formulario.validar_cambio(ahora.date_naive(), actual.fecha) {
         Ok(datos) => datos,
         Err(errores) => {
@@ -176,10 +200,11 @@ pub(crate) async fn modificar(
     };
     // A missing version never matches, so it is reported as outdated.
     let version = formulario.version.parse().unwrap_or(0);
+    let precio_visto = formulario.precio_visto.parse().ok().map(Centimos::new);
     let fecha = datos.fecha;
     match state
         .db
-        .call(move |c| repositorio::modificar(c, id, version, &datos, ahora))
+        .call(move |c| repositorio::modificar(c, id, version, precio_visto, &datos, ahora))
         .await
     {
         Ok(()) => guardado(&state, &htmx, fecha, "Cambios guardados").await,
@@ -193,11 +218,17 @@ pub(crate) async fn confirmar_cancelacion(
     Path(id): Path<i64>,
     htmx: Htmx,
 ) -> Result<Response, AppError> {
-    let (reserva, serie) = leer_con_serie(&state, id).await?;
-    if reserva.estado == Estado::Cancelada {
-        return Err(ReservaError::Cancelada.into());
-    }
-    let contenido = vista::confirmar_cancelacion(&reserva, serie);
+    let (reserva, serie, con_pagos) = state
+        .db
+        .call(move |c| {
+            let reserva = repositorio::buscar_activa(c, id)?;
+            let serie = repositorio::siguientes(c, &reserva)?;
+            let con_pagos = repositorio::siguientes_con_pagos(c, &reserva)?;
+            Ok((reserva, serie, con_pagos))
+        })
+        .await
+        .map_err(desenvolver)?;
+    let contenido = vista::confirmar_cancelacion(&reserva, serie, con_pagos);
     Ok(panel(&htmx, "Cancelar separación", contenido))
 }
 
@@ -230,23 +261,16 @@ pub(crate) async fn cancelar(
     guardado(&state, &htmx, fecha, &mensaje).await
 }
 
-async fn leer_con_serie(
-    state: &AppState,
-    id: i64,
-) -> Result<(Reserva, Option<(i64, NaiveDate)>), AppError> {
+async fn buscar(state: &AppState, id: i64) -> Result<Reserva, AppError> {
     state
         .db
-        .call(move |c| {
-            let reserva = repositorio::buscar(c, id)?;
-            let serie = repositorio::siguientes(c, &reserva)?;
-            Ok((reserva, serie))
-        })
+        .call(move |c| repositorio::buscar(c, id))
         .await
         .map_err(desenvolver)
 }
 
 /// Keeps "not found" and "cancelled" apart from connection failures.
-fn desenvolver(error: tokio_rusqlite::Error<ReservaError>) -> AppError {
+pub(crate) fn desenvolver(error: tokio_rusqlite::Error<ReservaError>) -> AppError {
     match error {
         tokio_rusqlite::Error::Error(e) => e.into(),
         otro => otro.into(),
@@ -293,6 +317,17 @@ async fn rechazar_por_datos(
             ),
             None,
         ),
+        // The price on the form shown again already explains it.
+        ReservaError::Excedente { .. } => (
+            Errores::general("No se guardó: hay más dinero pagado que el nuevo precio."),
+            None,
+        ),
+        ReservaError::PrecioSinConfirmar { antes, ahora } => (
+            Errores::general(format!(
+                "El precio cambia de {antes} a {ahora}. Revísalo y guarda otra vez para confirmar."
+            )),
+            None,
+        ),
         otro => return Err(otro.into()),
     };
     rechazar(state, htmx, id, formulario, errores, cruces).await
@@ -308,14 +343,21 @@ async fn rechazar(
     mut errores: Errores,
     cruces: Option<Vec<Cruce>>,
 ) -> Result<Response, AppError> {
-    let canchas: Vec<Cancha> = state.db.call(|c| repositorio::canchas_activas(c)).await?;
+    let (canchas, actual) = state
+        .db
+        .call(move |c| {
+            let actual = id.map(|id| repositorio::buscar(c, id)).transpose()?;
+            Ok((repositorio::canchas_activas(c)?, actual))
+        })
+        .await
+        .map_err(desenvolver)?;
     let estado = if let Some(cruces) = cruces {
         errores.general = describir(&cruces);
         StatusCode::CONFLICT
     } else {
         StatusCode::UNPROCESSABLE_ENTITY
     };
-    let contenido = vista::formulario(id, &canchas, formulario, &errores);
+    let contenido = vista::formulario(actual.as_ref(), &canchas, formulario, &errores);
     let respuesta = panel(htmx, "Revisa los datos", contenido);
     Ok((
         estado,

@@ -152,14 +152,35 @@ a, button, label { touch-action: manipulation; }
 }
 
 .ocupado {
-  margin: 1px 3px; padding: .3rem .5rem; min-width: 0; overflow: hidden; border-radius: 8px;
+  /* What does not fit wraps to a second column, out of sight: whole lines or nothing. */
+  position: relative; grid-row: span var(--intervalos-r); display: flex; flex-flow: column wrap; align-content: flex-start; column-gap: 1rem;
+  margin: 1px 3px; padding: .15rem .5rem .05rem; min-width: 0; overflow: hidden; border-radius: 8px;
   background: var(--cancha); color: #fff; line-height: 1.15;
 }
-.ocupado strong { display: block; font-size: .95rem; font-weight: 750; font-stretch: 86%; overflow-wrap: anywhere; }
+.ocupado > * { width: 100%; }
+.ocupado strong { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: var(--intervalos-r); overflow: hidden; font-size: .95rem; font-weight: 750; font-stretch: 86%; overflow-wrap: anywhere; }
 .ocupado span { display: block; margin-top: .12rem; font-size: .82rem; font-stretch: 80%; }
 .ocupado:active { background: var(--cancha-fuerte); }
 @media (hover: hover) { .ocupado:hover { background: var(--cancha-fuerte); } }
 .pasado .ocupado { background: #66776c; }
+
+/* Payment state: an empty, half or full circle, in the color of the text. */
+.pago { display: inline-block; flex: none; width: .72em; height: .72em; border: .12em solid; border-radius: 50%; vertical-align: -.02em; }
+.ocupado .pago { margin-right: .3em; }
+.pago.parcial { background: linear-gradient(90deg, currentcolor 50%, transparent 0); }
+.pago.pagado { background: currentcolor; }
+.ocupado .cobro { font-weight: 650; }
+.ocupado .cobro .palabra { display: inline; margin: 0; font-size: inherit; font-weight: 500; }
+.ocupado.corto { flex-flow: row nowrap; align-items: center; justify-content: space-between; gap: .25rem; padding-block: 0; }
+.ocupado.corto > * { width: auto; }
+.ocupado.corto strong { display: block; min-width: 0; text-overflow: ellipsis; white-space: nowrap; }
+.ocupado.corto :is(.cobro, .pago) { margin: 0; }
+
+.canceladas { position: sticky; left: 0; max-width: 40rem; margin: 0 auto; padding: .5rem .9rem 1.5rem; }
+.canceladas h2 { font-size: 1rem; font-weight: 700; }
+.canceladas ul { margin-top: .5rem; display: grid; gap: .4rem; list-style: none; }
+.canceladas a { display: grid; padding: .6rem .9rem; border: 1px solid var(--linea); border-radius: 10px; background: var(--papel); line-height: 1.3; }
+.canceladas span { color: var(--tinta-2); font-size: .92rem; }
 
 .linea-ahora {
   position: absolute; z-index: 2; inset: calc(var(--fila) * var(--minuto) / 30 - 1px) 0 auto; height: 3px;
@@ -180,9 +201,11 @@ a, button, label { touch-action: manipulation; }
 .dias-tablero strong { display: block; color: var(--tinta); font-size: .98rem; font-variant-numeric: tabular-nums; }
 .dias-tablero .es-hoy { background: var(--marca); color: var(--tinta); }
 @media (hover: hover) { .dias-tablero a:hover { background: var(--papel); } }
-.semana .ocupado { margin: 1px; padding: .25rem 0; border-radius: 6px; text-align: center; }
+.semana .ocupado { margin: 1px; padding: .1rem 0; line-height: 1.08; border-radius: 6px; text-align: center; }
 .semana .ocupado strong { font-size: .68rem; font-weight: 700; font-stretch: 62%; }
-.semana .ocupado span { display: none; }
+.semana .ocupado .rango, .semana .ocupado .palabra { display: none; }
+.semana .ocupado .cobro { margin-top: 0; font-size: .68rem; font-stretch: 62%; white-space: nowrap; }
+.semana .ocupado.corto { padding-inline: .15rem; }
 .semana .hueco.apuntado::after { inset-inline: 1px; border-radius: 6px; font-size: .72rem; font-stretch: 62%; }
 
 @media (max-width: 47.99rem) {
@@ -290,6 +313,32 @@ a, button, label { touch-action: manipulation; }
 .nota.texto { padding: .7rem .9rem; border-radius: 10px; background: var(--fondo); color: var(--tinta); white-space: pre-line; overflow-wrap: anywhere; }
 .lista-opciones label { display: flex; align-items: center; gap: .65rem; min-height: 2.75rem; margin: 0; font-size: 1rem; font-weight: 500; }
 .lista-opciones input { width: 1.3rem; height: 1.3rem; margin: 0; accent-color: var(--peligro); }
+
+/* ---- Prices and payments ---- */
+
+.precio { display: grid; gap: .15rem; margin-top: -.3rem; }
+.total { display: flex; align-items: baseline; gap: .3rem; font-weight: 600; }
+.total strong { margin-left: auto; font-size: 1.35rem; font-weight: 800; font-variant-numeric: tabular-nums; }
+.por-fecha { color: var(--tinta-2); font-weight: 400; }
+.panel-cuerpo:not(:has(input[role=switch]:checked)) .por-fecha { display: none; }
+
+.cobro h3 { margin: 1.1rem 0 .2rem; font-size: .95rem; font-weight: 700; }
+.estado-pago { display: flex; align-items: center; gap: .45rem; font-size: 1.1rem; font-weight: 700; }
+.importes { display: grid; grid-template-columns: repeat(auto-fit, minmax(5.5rem, 1fr)); gap: .5rem 1rem; }
+.estado-pago + .importes { margin-top: .6rem; }
+.importes dt { color: var(--tinta-2); font-size: .85rem; font-stretch: 85%; white-space: nowrap; }
+.importes dd { font-size: 1.25rem; font-weight: 750; font-variant-numeric: tabular-nums; }
+.pagos { margin: 0; padding: 0; list-style: none; }
+.pagos li { padding: .6rem 0; }
+.pagos li + li { border-top: 1px solid var(--linea); }
+.pagos li p:first-child { display: flex; justify-content: space-between; gap: 1rem; font-weight: 600; font-variant-numeric: tabular-nums; }
+.pagos .momento { color: var(--tinta-2); font-size: .9rem; }
+.pagos .observacion { font-size: .95rem; overflow-wrap: anywhere; }
+.con-boton { display: grid; grid-template-columns: 1fr auto; gap: .5rem; }
+.con-boton .boton { padding-inline: .9rem; }
+.opciones.neutras { --cancha: var(--tinta); --cancha-fuerte: var(--tinta); }
+.neutras span { font-size: .95rem; font-stretch: 88%; }
+
 .acciones { display: grid; gap: .5rem; padding-top: .25rem; }
 
 .hoja { max-width: 30rem; margin: 0 auto; padding: env(safe-area-inset-top, 0px) 0 0; }
@@ -355,7 +404,8 @@ html[data-dir]::view-transition-new(rejilla) { animation: entrar .2s ease-out bo
   .lienzo { gap: 1.25rem; padding-right: 1.25rem; }
   .eje { margin-right: -1.25rem; }
   .dia .lienzo { max-width: 70rem; margin-inline: auto; }
-  .semana .ocupado strong { font-size: .84rem; font-stretch: 68%; }
+  .semana .ocupado strong { font-size: .8rem; font-stretch: 68%; }
+  .semana .ocupado .cobro { font-size: .76rem; font-stretch: 75%; }
 
   .barra { grid-area: 1 / 2; grid-template-columns: auto auto auto; gap: .25rem; padding: 0 1.25rem 0 0; background: none; box-shadow: none; }
   .barra > a:not(.boton) { grid-auto-flow: column; align-items: center; gap: .4rem; padding: .5rem .9rem; font-size: .95rem; }

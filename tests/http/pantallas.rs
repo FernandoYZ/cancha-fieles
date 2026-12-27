@@ -207,3 +207,18 @@ async fn rechaza_formularios_enviados_desde_otro_sitio() {
         assert_eq!(r.estado, estado, "{origen}");
     }
 }
+
+#[tokio::test]
+async fn una_pagina_directa_no_depende_de_la_programacion_para_guardar() {
+    let app = App::nueva().await;
+    app.reservar(1, "2026-12-28", "09:00", "10:00").await;
+    for uri in [
+        "/reservas/nueva",
+        "/reservas/1/editar",
+        "/reservas/1/pagos/nuevo",
+    ] {
+        let pagina = app.visitar(uri).await.cuerpo;
+        assert!(!pagina.contains("id=\"programa\""), "{uri}");
+        assert!(pagina.contains("<main class=\"hoja\" hx-disable>"), "{uri}");
+    }
+}

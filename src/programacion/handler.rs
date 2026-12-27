@@ -58,7 +58,7 @@ async fn cargar(state: &AppState, vista: Vista, fecha: NaiveDate) -> Result<Prog
             (lunes, tiempo::sumar_dias(lunes, 6))
         }
     };
-    let (canchas, reservas, cambios) = state
+    let (canchas, reservas, canceladas, cambios) = state
         .db
         .call(move |c| {
             // Writes by this server, and by any other program using the file.
@@ -67,6 +67,10 @@ async fn cargar(state: &AppState, vista: Vista, fecha: NaiveDate) -> Result<Prog
             Ok::<_, rusqlite::Error>((
                 repositorio::canchas_activas(c)?,
                 repositorio::activas_entre(c, desde, hasta)?,
+                match vista {
+                    Vista::Dia => repositorio::canceladas_con_pagos(c, fecha)?,
+                    Vista::Semana => Vec::new(),
+                },
                 cambios,
             ))
         })
@@ -78,6 +82,7 @@ async fn cargar(state: &AppState, vista: Vista, fecha: NaiveDate) -> Result<Prog
         ahora: minuto,
         canchas,
         reservas,
+        canceladas,
         revision: format!("{}-{cambios}-{hoy}-{minuto}", state.arranque),
     })
 }

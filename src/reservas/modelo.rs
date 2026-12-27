@@ -1,5 +1,8 @@
 use chrono::NaiveDate;
 
+use super::tarifa;
+use crate::{dinero::Centimos, pagos::modelo::EstadoPago};
+
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Cancha {
     pub id: i64,
@@ -30,6 +33,30 @@ pub struct Reserva {
     pub observaciones: String,
     pub estado: Estado,
     pub version: i64,
+    /// Agreed when the time was booked; later rates do not change it.
+    pub precio: Centimos,
+    /// Sum of its payments.
+    pub pagado: Centimos,
+}
+
+impl Reserva {
+    pub fn saldo(&self) -> Centimos {
+        self.precio - self.pagado
+    }
+
+    pub fn estado_pago(&self) -> EstadoPago {
+        EstadoPago::de(self.precio, self.pagado)
+    }
+
+    /// Price if it moved to that date and time: computed again only when one
+    /// of them changes.
+    pub fn precio_en(&self, fecha: NaiveDate, inicio: u16, fin: u16) -> Centimos {
+        if (fecha, inicio, fin) == (self.fecha, self.inicio, self.fin) {
+            self.precio
+        } else {
+            tarifa::precio(inicio, fin)
+        }
+    }
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]

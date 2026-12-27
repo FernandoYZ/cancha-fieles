@@ -59,9 +59,10 @@ pub(crate) fn documento(titulo: &str, contenido: Markup) -> Markup {
 }
 
 /// Full page for what is normally shown in the panel: direct visits, or a
-/// browser without JavaScript.
+/// browser without JavaScript. There is no schedule or panel to update here,
+/// so its forms and links work as plain ones.
 pub(crate) fn pagina_simple(titulo: &str, contenido: Markup) -> Markup {
-    documento(titulo, html! { main.hoja { (contenido) } })
+    documento(titulo, html! { main.hoja hx-disable { (contenido) } })
 }
 
 /// Confirmation that travels next to the main fragment of a response.
@@ -71,6 +72,11 @@ pub(crate) fn aviso_oob(mensaje: &str) -> Markup {
 
 pub(crate) fn aviso_error(mensaje: &str) -> Markup {
     html! { p.error role="alert" { (mensaje) } }
+}
+
+/// Problem of a form field, below it.
+pub(crate) fn mensaje_error(id: &str, texto: Option<&str>) -> Markup {
+    html! { @if let Some(texto) = texto { p.error id=(id) { (texto) } } }
 }
 
 /// Title and close button of the panel. Without JavaScript the button is a plain link

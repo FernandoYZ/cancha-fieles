@@ -52,6 +52,8 @@ struct Programa {
     canchas: Vec<Cancha>,
     /// Active bookings in view, by date, court and time.
     reservas: Vec<Reserva>,
+    /// Day view only: cancelled bookings that keep payments.
+    canceladas: Vec<Reserva>,
     /// Changes whenever this screen may look different.
     revision: String,
 }

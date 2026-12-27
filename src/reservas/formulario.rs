@@ -3,8 +3,14 @@
 use chrono::NaiveDate;
 use serde::Deserialize;
 
-use super::modelo::{DatosReserva, Reserva};
-use crate::tiempo::{self, APERTURA, CIERRE, INTERVALO};
+use super::{
+    modelo::{DatosReserva, Reserva},
+    tarifa,
+};
+use crate::{
+    dinero::Centimos,
+    tiempo::{self, APERTURA, CIERRE, INTERVALO},
+};
 
 const MAX_RESPONSABLE: usize = 80;
 const MAX_OBSERVACIONES: usize = 500;
@@ -28,6 +34,9 @@ pub struct Formulario {
     pub repetir_hasta: String,
     /// Version of the booking being edited.
     pub version: String,
+    /// New price on screen when the changes were sent, in cents. Only
+    /// compared with the computed one, never stored.
+    pub precio_visto: String,
 }
 
 /// One message per field, plus one for the whole form.
@@ -55,6 +64,15 @@ impl Errores {
     }
 }
 
+/// What the form says about the price of the time chosen.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct Cotizacion {
+    /// `None` until the time is valid.
+    pub precio: Option<Centimos>,
+    /// Current price and total paid, when changing a booking.
+    pub actual: Option<(Centimos, Centimos)>,
+}
+
 /// A valid new booking and the dates it takes (one, or one per week).
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct NuevaReserva {
@@ -73,6 +91,22 @@ impl Formulario {
             observaciones: r.observaciones.clone(),
             version: r.version.to_string(),
             ..Self::default()
+        }
+    }
+
+    /// Price of the time in the form; `actual` is the booking being changed.
+    pub fn cotizar(&self, actual: Option<&Reserva>) -> Cotizacion {
+        let horario = leer_horario(&self.hora_inicio, &self.hora_fin).ok();
+        Cotizacion {
+            precio: horario.map(|(inicio, fin)| match actual {
+                // Without a valid date yet, only the time decides.
+                Some(r) => {
+                    let fecha = tiempo::leer_fecha(&self.fecha).unwrap_or(r.fecha);
+                    r.precio_en(fecha, inicio, fin)
+                }
+                None => tarifa::precio(inicio, fin),
+            }),
+            actual: actual.map(|r| (r.precio, r.pagado)),
         }
     }
 

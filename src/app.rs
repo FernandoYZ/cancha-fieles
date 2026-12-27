@@ -24,7 +24,7 @@ use crate::{
     assets,
     config::Conexion,
     error::{self, AppError},
-    programacion, reservas,
+    pagos, programacion, reservas,
 };
 
 #[derive(Debug, Clone)]
@@ -56,12 +56,22 @@ pub fn router(state: AppState) -> Router {
     let con_sesion = Router::new()
         .route("/", get(programacion::handler::mostrar))
         .route("/reservas/nueva", get(reservas::handler::nueva))
+        .route("/reservas/precio", get(reservas::handler::precio_nueva))
         .route("/reservas", axum::routing::post(reservas::handler::crear))
         .route(
             "/reservas/{id}",
             get(reservas::handler::detalle).post(reservas::handler::modificar),
         )
         .route("/reservas/{id}/editar", get(reservas::handler::editar))
+        .route(
+            "/reservas/{id}/precio",
+            get(reservas::handler::precio_cambio),
+        )
+        .route("/reservas/{id}/pagos/nuevo", get(pagos::handler::nuevo))
+        .route(
+            "/reservas/{id}/pagos",
+            axum::routing::post(pagos::handler::registrar),
+        )
         .route(
             "/reservas/{id}/cancelar",
             get(reservas::handler::confirmar_cancelacion).post(reservas::handler::cancelar),

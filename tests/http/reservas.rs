@@ -113,7 +113,10 @@ async fn modificar_cambia_los_datos_y_libera_el_horario_anterior() {
     // Overlaps its own previous time: allowed.
     let cambio = formulario(1, "2026-12-28", "09:30", "11:00").replace("CHUNGA", "NINI");
     let r = app
-        .post("/reservas/1", &format!("{cambio}&version=1"))
+        .post(
+            "/reservas/1",
+            &format!("{cambio}&version=1&precio_visto=6000"),
+        )
         .await;
     assert_eq!(r.estado, StatusCode::OK);
     let fila: String = app
@@ -217,18 +220,24 @@ async fn una_serie_se_cancela_por_fecha_o_desde_una_fecha() {
 #[tokio::test]
 async fn la_base_de_datos_rechaza_por_si_sola_los_datos_invalidos() {
     let app = App::nueva().await;
-    let base = "INSERT INTO reserva (cancha_id, responsable, fecha, hora_inicio, hora_fin, created_at, updated_at) VALUES";
+    let base = "INSERT INTO reserva (cancha_id, responsable, fecha, hora_inicio, hora_fin, created_at, updated_at, precio_total) VALUES";
     app.reservar(1, "2026-12-28", "09:00", "10:00").await;
     app.reservar(1, "2026-12-28", "10:00", "11:00").await;
     for (valores, motivo) in [
-        ("(1, 'X', '2026-12-28', 570, 600, '', '')", "superpuesta"),
-        ("(9, 'X', '2026-12-28', 720, 750, '', '')", "FOREIGN KEY"),
-        ("(1, 'X', '2026-02-30', 720, 750, '', '')", "CHECK"),
-        ("(1, 'X', '2026-12-28', 750, 720, '', '')", "CHECK"),
-        ("(1, 'X', '2026-12-28', 735, 780, '', '')", "CHECK"),
-        ("(1, 'X', '2026-12-28', 330, 390, '', '')", "CHECK"),
-        ("(1, 'X', '2026-12-28', 1410, 1470, '', '')", "CHECK"),
-        ("(1, '  ', '2026-12-28', 720, 750, '', '')", "CHECK"),
+        (
+            "(1, 'X', '2026-12-28', 570, 600, '', '', 2000)",
+            "superpuesta",
+        ),
+        (
+            "(9, 'X', '2026-12-28', 720, 750, '', '', 2000)",
+            "FOREIGN KEY",
+        ),
+        ("(1, 'X', '2026-02-30', 720, 750, '', '', 2000)", "CHECK"),
+        ("(1, 'X', '2026-12-28', 750, 720, '', '', 2000)", "CHECK"),
+        ("(1, 'X', '2026-12-28', 735, 780, '', '', 2000)", "CHECK"),
+        ("(1, 'X', '2026-12-28', 330, 390, '', '', 2000)", "CHECK"),
+        ("(1, 'X', '2026-12-28', 1410, 1470, '', '', 2000)", "CHECK"),
+        ("(1, '  ', '2026-12-28', 720, 750, '', '', 2000)", "CHECK"),
     ] {
         let sql: &'static str = format!("{base} {valores}").leak();
         let error = app.sql(sql).await.unwrap_err();

@@ -2,5 +2,6 @@
 
 mod acceso;
 mod comun;
+mod pagos;
 mod pantallas;
 mod reservas;

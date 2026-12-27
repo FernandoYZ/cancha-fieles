@@ -4,26 +4,25 @@ use chrono::NaiveDate;
 use maud::{Markup, html};
 
 use super::{
-    formulario::{Errores, Formulario},
+    formulario::{Cotizacion, Errores, Formulario},
     modelo::{Cancha, Estado, Reserva},
 };
 use crate::{
-    plantillas::encabezado,
+    dinero::Centimos,
+    pagos::{self, modelo::Pago},
+    plantillas::{encabezado, mensaje_error},
     programacion::{self, Vista},
     tiempo::{self, APERTURA, CIERRE, INTERVALO},
 };
 
-fn mensaje_error(id: &str, texto: Option<&str>) -> Markup {
-    html! { @if let Some(texto) = texto { p.error id=(id) { (texto) } } }
-}
-
-/// Form for a new booking, or for changing the one with `id`.
+/// Form for a new booking, or for changing `actual`.
 pub(super) fn formulario(
-    id: Option<i64>,
+    actual: Option<&Reserva>,
     canchas: &[Cancha],
     f: &Formulario,
     e: &Errores,
 ) -> Markup {
+    let id = actual.map(|r| r.id);
     let (titulo, accion, boton) = match id {
         Some(id) => (
             "Modificar separación",
@@ -43,7 +42,7 @@ pub(super) fn formulario(
         (encabezado(titulo, &volver))
         form.panel-cuerpo method="post" action=(accion) novalidate
             hx-post=(accion) hx-target="#programa" hx-swap="outerHTML"
-            hx-disabled-elt="find button[type=submit]" {
+            hx-disabled-elt="find button[type=submit]" hx-disinherit="*" {
             @if let Some((primera, detalle)) = e.general.split_first() {
                 div.alerta role="alert" {
                     p { (primera) }
@@ -75,6 +74,14 @@ pub(super) fn formulario(
                     (selector_hora("f-fin", "hora_fin", "Hasta", APERTURA + INTERVALO, &f.hora_fin, e))
                 }
                 (mensaje_error("e-horario", e.horario))
+            }
+            // The delay lets app.js move the end after the start changes.
+            div.precio aria-live="polite"
+                hx-get=(id.map_or_else(|| "/reservas/precio".to_owned(), |id| format!("/reservas/{id}/precio")))
+                hx-trigger="change from:closest form delay:50ms"
+                hx-include="#f-fecha, #f-inicio, #f-fin"
+                hx-target="this" hx-swap="innerHTML" hx-sync="this:replace" {
+                (cotizacion(f.cotizar(actual)))
             }
             div.campo {
                 label for="f-responsable" { "Responsable o grupo" }
@@ -135,14 +142,48 @@ fn selector_hora(
     }
 }
 
+/// Price of the time chosen in the form. For a booking being changed, also
+/// what changes with it.
+pub(super) fn cotizacion(c: Cotizacion) -> Markup {
+    let Some(precio) = c.precio else {
+        return html! { p.nota { "Elige el horario para ver el precio." } };
+    };
+    html! {
+        p.total { "Precio" span.por-fecha { " por fecha" } strong { (precio) } }
+        @if let Some((antes, pagado)) = c.actual {
+            // Sent back on save, to know that this price was on screen.
+            input type="hidden" name="precio_visto" value=(precio.valor());
+            @if precio != antes { p.nota { "Antes: " (antes) "." } }
+            @if pagado > precio {
+                p.error { (excedente(precio, pagado)) }
+            } @else if pagado > Centimos::CERO {
+                p.nota { "Pagado: " (pagado) ". Saldo: " (precio - pagado) "." }
+            }
+        }
+    }
+}
+
+fn excedente(precio: Centimos, pagado: Centimos) -> String {
+    format!(
+        "Los pagos registrados ({pagado}) superan el nuevo precio ({precio}) por {}. \
+         Elige un horario que cueste {pagado} o más. Los pagos se conservan.",
+        pagado - precio
+    )
+}
+
 /// `serie`: active bookings from this one on, and the date of the last.
-pub(super) fn detalle(r: &Reserva, serie: Option<(i64, NaiveDate)>) -> Markup {
+pub(super) fn detalle(r: &Reserva, serie: Option<(i64, NaiveDate)>, historial: &[Pago]) -> Markup {
     let volver = programacion::url(Vista::Dia, r.fecha);
     html! {
         (encabezado(&r.responsable, &volver))
         div.panel-cuerpo {
             @if r.estado == Estado::Cancelada {
-                p.alerta { "Esta separación está cancelada. El horario quedó libre." }
+                div.alerta {
+                    p { "Esta separación está cancelada. El horario quedó libre." }
+                    @if !historial.is_empty() {
+                        "Tiene pagos registrados. El sistema los conserva y no los da por devueltos."
+                    }
+                }
             }
             div.cuando {
                 p.horario { (tiempo::rango(r.inicio, r.fin)) }
@@ -153,9 +194,13 @@ pub(super) fn detalle(r: &Reserva, serie: Option<(i64, NaiveDate)>) -> Markup {
                 p.nota { "Se repite cada semana, hasta el " (tiempo::fecha_larga(ultima)) "." }
             }
             @if !r.observaciones.is_empty() { p.nota.texto { (r.observaciones) } }
+            (pagos::vista::cuenta(r, historial))
             @if r.estado == Estado::Activa {
                 div.acciones {
-                    a.boton.principal href={ "/reservas/" (r.id) "/editar" } { "Modificar" }
+                    @if r.saldo() > Centimos::CERO {
+                        a.boton.principal href={ "/reservas/" (r.id) "/pagos/nuevo" } { "Registrar pago" }
+                    }
+                    a.boton href={ "/reservas/" (r.id) "/editar" } { "Modificar" }
                     a.boton.peligro href={ "/reservas/" (r.id) "/cancelar" } { "Cancelar separación" }
                 }
             }
@@ -163,7 +208,12 @@ pub(super) fn detalle(r: &Reserva, serie: Option<(i64, NaiveDate)>) -> Markup {
     }
 }
 
-pub(super) fn confirmar_cancelacion(r: &Reserva, serie: Option<(i64, NaiveDate)>) -> Markup {
+/// `con_pagos`: how many of the bookings in `serie` have payments.
+pub(super) fn confirmar_cancelacion(
+    r: &Reserva,
+    serie: Option<(i64, NaiveDate)>,
+    con_pagos: i64,
+) -> Markup {
     let accion = format!("/reservas/{}/cancelar", r.id);
     let siguientes = serie.map_or(1, |(cantidad, _)| cantidad);
     html! {
@@ -177,6 +227,11 @@ pub(super) fn confirmar_cancelacion(r: &Reserva, serie: Option<(i64, NaiveDate)>
                 (tiempo::rango(r.inicio, r.fin))
             }
             p { "El horario quedará libre para otra separación." }
+            @if r.pagado > Centimos::CERO {
+                p.nota.texto {
+                    "Tiene " (r.pagado) " en pagos registrados. Quedan en el historial y el sistema no los da por devueltos."
+                }
+            }
             @if siguientes > 1 {
                 fieldset.campo.lista-opciones {
                     legend { "Se repite cada semana. ¿Qué cancelas?" }
@@ -184,6 +239,11 @@ pub(super) fn confirmar_cancelacion(r: &Reserva, serie: Option<(i64, NaiveDate)>
                     label {
                         input type="radio" name="alcance" value="siguientes";
                         span { "Esta y las siguientes (" (siguientes) " fechas)" }
+                    }
+                    @match con_pagos {
+                        0 => {},
+                        1 => p.nota { "1 de estas fechas tiene pagos registrados." },
+                        n => p.nota { (n) " de estas fechas tienen pagos registrados." },
                     }
                 }
             }

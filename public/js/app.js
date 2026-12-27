@@ -32,6 +32,15 @@
     panel.close();
   }, true);
 
+  // "Todo el saldo" writes the balance; the server checks it again.
+  panel.addEventListener('click', (e) => {
+    const { importe } = e.target.dataset;
+    if (!importe) return;
+    const campo = e.target.form.elements.importe;
+    campo.value = importe;
+    campo.focus();
+  });
+
   // Changing the start keeps the length of the booking.
   let inicioPrevio = -1;
   panel.addEventListener('focusin', (e) => {
@@ -177,5 +186,8 @@
     }
   }
   setInterval(refrescar, 30_000);
+  // Sent by the server after a payment: the panel stays open on the booking
+  // and the schedule behind it shows the new state.
+  document.addEventListener('programa-cambio', () => htmx.trigger('#programa', 'refrescar'));
   document.addEventListener('visibilitychange', refrescar);
 })();
