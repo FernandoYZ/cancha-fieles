@@ -8,7 +8,7 @@ use maud::html;
 use serde::Deserialize;
 
 use super::{
-    modelo::{Metodo, NuevoPago},
+    modelo::{self, Metodo, NuevoPago},
     repositorio::{self, PagoError},
     vista,
 };
@@ -49,14 +49,8 @@ pub(super) struct Errores {
 impl Formulario {
     fn validar(&self) -> Result<NuevoPago, Errores> {
         let mut e = Errores::default();
-        let monto = Centimos::leer(&self.importe);
-        e.importe = match monto {
-            None => Some("Escribe el importe en soles, por ejemplo 40 o 40.50.".to_owned()),
-            Some(m) if m <= Centimos::CERO => {
-                Some("El importe debe ser mayor que cero.".to_owned())
-            }
-            Some(_) => None,
-        };
+        let monto = modelo::leer_importe(&self.importe);
+        e.importe = monto.err().map(str::to_owned);
         let metodo = Metodo::leer(&self.metodo);
         if metodo.is_none() {
             e.metodo = Some("Elige el método de pago.");
@@ -66,7 +60,7 @@ impl Formulario {
             e.observacion = Some("La observación admite hasta 200 caracteres.");
         }
         match (monto, metodo) {
-            (Some(monto), Some(metodo)) if e == Errores::default() => Ok(NuevoPago {
+            (Ok(monto), Some(metodo)) if e == Errores::default() => Ok(NuevoPago {
                 monto,
                 metodo,
                 observacion: observacion.to_owned(),

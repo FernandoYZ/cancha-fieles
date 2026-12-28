@@ -2,7 +2,9 @@
 //! `IMMEDIATE` transaction; triggers repeat the check in SQLite.
 
 use chrono::{DateTime, FixedOffset, SecondsFormat};
-use tokio_rusqlite::rusqlite::{self, Connection, Row, TransactionBehavior, params, types::Type};
+use tokio_rusqlite::rusqlite::{
+    self, Connection, Row, Transaction, TransactionBehavior, params, types::Type,
+};
 
 use super::modelo::{Metodo, NuevoPago, Pago};
 use crate::{
@@ -75,6 +77,19 @@ pub fn registrar(
     if nuevo.monto > reserva.saldo() {
         return Err(PagoError::SuperaSaldo(reserva.saldo()));
     }
+    guardar(&tx, reserva_id, nuevo, ahora)?;
+    tx.commit()?;
+    Ok(())
+}
+
+/// Saves a payment already checked against the balance, inside the
+/// transaction that checked it.
+pub(crate) fn guardar(
+    tx: &Transaction<'_>,
+    reserva_id: i64,
+    nuevo: &NuevoPago,
+    ahora: DateTime<FixedOffset>,
+) -> rusqlite::Result<()> {
     tx.execute(
         "INSERT INTO pagos (reserva_id, monto, metodo_pago, fecha_pago, observacion)
          VALUES (?1, ?2, ?3, ?4, ?5)",
@@ -86,6 +101,5 @@ pub fn registrar(
             nuevo.observacion
         ],
     )?;
-    tx.commit()?;
     Ok(())
 }

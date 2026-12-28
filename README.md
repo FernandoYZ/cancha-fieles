@@ -88,10 +88,10 @@ Para restaurar, detén el programa (Ctrl+C), mueve a otra carpeta `canchas.db`, 
 
 ## Pagos
 
-Toca una separación y elige "Registrar pago": importe, método (efectivo, Yape o transferencia) y una observación opcional. El encargado registra a mano lo que recibió; el sistema no consulta a Yape ni a los bancos.
+Si el cliente paga al separar, marca el método en "¿Ya pagó?" y escribe el importe: se guarda todo junto. Para un pago posterior, toca la separación y elige "Registrar pago": importe, método (efectivo, Yape o transferencia) y una observación opcional. El encargado registra a mano lo que recibió; el sistema no consulta a Yape ni a los bancos.
 
 - Se aceptan varios pagos por separación, hasta completar el precio. Nunca por encima del saldo.
-- **Pendiente** es sin pagos, **parcial** es pagado en parte y **pagado** es completo. En la programación se ven como un círculo vacío, medio lleno o lleno.
+- **Pendiente** es sin pagos, **parcial** es pagado en parte y **pagado** es completo. En la programación se ven como una etiqueta roja, amarilla o verde, con un círculo vacío, medio lleno o un tilde.
 - Los pagos no se editan ni se borran.
 - Si un horario nuevo cuesta menos que lo ya pagado, no se guarda.
 - Una separación cancelada conserva sus pagos y no admite más. Aparece al final de la vista de su día, en "Canceladas con pagos". El sistema no da ese dinero por devuelto.
@@ -100,9 +100,9 @@ Toca una separación y elige "Registrar pago": importe, método (efectivo, Yape 
 
 - Un pago mal registrado no se puede corregir desde el sistema. Conviene anotarlo en las observaciones de la separación.
 - No hay devoluciones: tampoco se puede pasar a un horario más barato que lo pagado.
-- En la repetición semanal, cada fecha tiene su precio y sus pagos. No hay un pago único para toda la serie.
+- En la repetición semanal, cada fecha tiene su precio y sus pagos. No hay un pago único para toda la serie: el que se registra al separar queda en la primera fecha.
 - No queda guardado qué usuario registró cada pago.
-- En la vista de semana, los bloques de 30 minutos solo muestran el círculo; el precio está en la vista de día y en el detalle.
+- En la vista de semana, los bloques de 30 minutos solo muestran el símbolo de estado; el precio está en la vista de día y en el detalle.
 
 ## Migraciones
 

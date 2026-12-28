@@ -308,7 +308,7 @@ fn ocupado(r: &Reserva) -> Markup {
             title=(descripcion) aria-label=(descripcion) {
             strong { (r.responsable) }
             // Half an hour is one line; the week view keeps only the circle there.
-            span.cobro {
+            span class={ "cobro etiqueta " (estado.clave()) } {
                 (indicador(estado))
                 span.precio-corto[intervalos == 1] { (r.precio) }
                 @if intervalos > 1 { " " span.palabra { (estado.nombre()) } }

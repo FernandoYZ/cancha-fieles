@@ -441,3 +441,72 @@ async fn media_hora_muestra_su_precio_y_volver_se_queda_en_el_panel() {
         );
     }
 }
+
+#[tokio::test]
+async fn el_pago_se_puede_registrar_junto_con_la_separacion() {
+    let app = App::nueva().await;
+    let nueva = |cancha, pago: &str| formulario(cancha, "2026-12-28", "17:00", "19:00") + pago;
+    let r = app
+        .post("/reservas", &nueva(1, "&pago_metodo=yape&pago_importe=30"))
+        .await;
+    assert_eq!(r.estado, StatusCode::OK);
+    assert!(texto(&r).contains("Separación registrada con un pago de S/30"));
+    let fila: String = app
+        .valor("SELECT concat_ws('|', reserva_id, monto, metodo_pago, fecha_pago) FROM pagos")
+        .await;
+    assert_eq!(fila, "1|3000|yape|2026-12-27T10:10:00-05:00");
+
+    // Not paid yet: an amount left in the hidden field does not count.
+    let r = app
+        .post("/reservas", &nueva(2, "&pago_metodo=no&pago_importe=30"))
+        .await;
+    assert_eq!(r.estado, StatusCode::OK);
+    assert_eq!(app.valor::<i64>(PAGOS).await, 1);
+}
+
+#[tokio::test]
+async fn un_pago_invalido_al_separar_no_guarda_ni_la_separacion() {
+    let app = App::nueva().await;
+    for (pago, mensaje) in [
+        ("&pago_metodo=yape&pago_importe=", "Escribe el importe"),
+        ("&pago_metodo=yape&pago_importe=0", "mayor que cero"),
+        (
+            "&pago_metodo=yape&pago_importe=90.01",
+            "supera el precio, S/90",
+        ),
+        ("&pago_metodo=plin&pago_importe=10", "Elige el método"),
+        ("&pago_importe=10", "Elige el método"),
+    ] {
+        let r = app
+            .post(
+                "/reservas",
+                &(formulario(1, "2026-12-28", "17:00", "19:00") + pago),
+            )
+            .await;
+        assert_eq!(r.estado, StatusCode::UNPROCESSABLE_ENTITY, "{pago}");
+        assert!(texto(&r).contains(mensaje), "{pago}");
+    }
+    let total: i64 = app
+        .valor("SELECT (SELECT COUNT(*) FROM reserva) + (SELECT COUNT(*) FROM pagos)")
+        .await;
+    assert_eq!(total, 0);
+}
+
+#[tokio::test]
+async fn en_una_repeticion_el_pago_queda_en_la_primera_fecha() {
+    let app = App::nueva().await;
+    let semanal = formulario(1, "2026-12-28", "09:00", "10:00")
+        + "&repetir=on&repetir_hasta=2027-01-11&pago_metodo=efectivo&pago_importe=40";
+    assert_eq!(app.post("/reservas", &semanal).await.estado, StatusCode::OK);
+    let fechas: String = app
+        .valor("SELECT group_concat(fecha) FROM reserva r JOIN pagos p ON p.reserva_id = r.id")
+        .await;
+    assert_eq!(fechas, "2026-12-28");
+}
+
+#[tokio::test]
+async fn solo_una_separacion_nueva_pregunta_si_ya_pago() {
+    let app = App::con_reserva().await;
+    assert!(texto(&app.get("/reservas/nueva").await).contains("¿Ya pagó?"));
+    assert!(!texto(&app.get("/reservas/1/editar").await).contains("¿Ya pagó?"));
+}

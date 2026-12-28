@@ -9,6 +9,7 @@ use super::{
 };
 use crate::{
     dinero::Centimos,
+    pagos::modelo::{Metodo, NuevoPago, leer_importe},
     tiempo::{self, APERTURA, CIERRE, INTERVALO},
 };
 
@@ -18,6 +19,9 @@ const MAX_OBSERVACIONES: usize = 500;
 const MAX_SEMANAS: i64 = 52;
 /// Bookings further away than this are taken as a typing mistake in the year.
 const MAX_DIAS_ADELANTE: i64 = 2 * 365;
+
+/// Value of the payment method when a new booking is not paid yet.
+pub(super) const SIN_PAGO: &str = "no";
 
 /// Raw text of every field, so a rejected form is shown again as it was typed.
 #[derive(Debug, Clone, Default, Deserialize)]
@@ -37,6 +41,9 @@ pub struct Formulario {
     /// New price on screen when the changes were sent, in cents. Only
     /// compared with the computed one, never stored.
     pub precio_visto: String,
+    /// Payment received while booking: a method, or [`SIN_PAGO`].
+    pub pago_metodo: String,
+    pub pago_importe: String,
 }
 
 /// One message per field, plus one for the whole form.
@@ -49,6 +56,8 @@ pub struct Errores {
     pub responsable: Option<&'static str>,
     pub observaciones: Option<&'static str>,
     pub repetir: Option<&'static str>,
+    pub pago_metodo: Option<&'static str>,
+    pub pago_importe: Option<String>,
 }
 
 impl Errores {
@@ -78,6 +87,8 @@ pub struct Cotizacion {
 pub struct NuevaReserva {
     pub datos: DatosReserva,
     pub fechas: Vec<NaiveDate>,
+    /// Received with the booking; it counts for the first date.
+    pub pago: Option<NuevoPago>,
 }
 
 impl Formulario {
@@ -115,26 +126,56 @@ impl Formulario {
     /// # Errors
     ///
     /// Returns every problem found, by field.
-    pub fn validar_nueva(&self, hoy: NaiveDate) -> Result<NuevaReserva, Errores> {
+    pub fn validar_nueva(&self, hoy: NaiveDate) -> Result<NuevaReserva, Box<Errores>> {
         let datos = self.validar(hoy, None);
-        if self.repetir.is_none() {
-            return datos.map(|datos| NuevaReserva {
-                fechas: vec![datos.fecha],
-                datos,
-            });
-        }
         let fechas = match tiempo::leer_fecha(&self.fecha) {
-            Some(desde) => semanas(desde, &self.repetir_hasta),
+            Some(desde) if self.repetir.is_some() => semanas(desde, &self.repetir_hasta),
+            Some(unica) => Ok(vec![unica]),
             // The date itself is already reported by `validar`.
             None => Ok(Vec::new()),
         };
-        match (datos, fechas) {
-            (Ok(datos), Ok(fechas)) => Ok(NuevaReserva { datos, fechas }),
-            (datos, fechas) => {
+        let pago = self.leer_pago();
+        match (datos, fechas, pago) {
+            (Ok(datos), Ok(fechas), Ok(pago)) => Ok(NuevaReserva {
+                datos,
+                fechas,
+                pago,
+            }),
+            (datos, fechas, pago) => {
                 let mut errores = datos.err().unwrap_or_default();
                 errores.repetir = fechas.err();
+                if let Err((metodo, importe)) = pago {
+                    errores.pago_metodo = metodo;
+                    errores.pago_importe = importe;
+                }
                 Err(errores)
             }
+        }
+    }
+
+    /// Payment received while booking. The errors are those of the method and
+    /// of the amount.
+    fn leer_pago(&self) -> Result<Option<NuevoPago>, (Option<&'static str>, Option<String>)> {
+        let sin_marcar = self.pago_metodo.is_empty() && self.pago_importe.trim().is_empty();
+        if self.pago_metodo == SIN_PAGO || sin_marcar {
+            return Ok(None);
+        }
+        let metodo = Metodo::leer(&self.pago_metodo).ok_or("Elige el método de pago.");
+        let monto = leer_importe(&self.pago_importe)
+            .map_err(str::to_owned)
+            .and_then(|monto| match self.cotizar(None).precio {
+                Some(precio) if monto > precio => {
+                    Err(format!("El importe supera el precio, {precio}."))
+                }
+                _ => Ok(monto),
+            });
+        match (metodo, monto) {
+            (Ok(metodo), Ok(monto)) => Ok(Some(NuevoPago {
+                monto,
+                metodo,
+                observacion: String::new(),
+            })),
+            (metodo, monto) => Err((metodo.err(), monto.err())),
         }
     }
 
@@ -148,7 +189,7 @@ impl Formulario {
         &self,
         hoy: NaiveDate,
         fecha_actual: NaiveDate,
-    ) -> Result<DatosReserva, Errores> {
+    ) -> Result<DatosReserva, Box<Errores>> {
         self.validar(hoy, Some(fecha_actual))
     }
 
@@ -156,7 +197,7 @@ impl Formulario {
         &self,
         hoy: NaiveDate,
         fecha_actual: Option<NaiveDate>,
-    ) -> Result<DatosReserva, Errores> {
+    ) -> Result<DatosReserva, Box<Errores>> {
         let mut e = Errores::default();
 
         let cancha_id = self.cancha_id.parse::<i64>().ok();
@@ -198,7 +239,7 @@ impl Formulario {
                 responsable: responsable.to_owned(),
                 observaciones: observaciones.to_owned(),
             }),
-            _ => Err(e),
+            _ => Err(Box::new(e)),
         }
     }
 }
@@ -255,7 +296,7 @@ mod tests {
         }
     }
 
-    fn validar(f: &Formulario) -> Result<NuevaReserva, Errores> {
+    fn validar(f: &Formulario) -> Result<NuevaReserva, Box<Errores>> {
         f.validar_nueva(fecha("2026-12-27"))
     }
 

@@ -11,7 +11,7 @@ use super::{
     modelo::{Alcance, Cancha, Cruce, DatosReserva, Estado, Reserva},
     tarifa,
 };
-use crate::dinero::Centimos;
+use crate::{dinero::Centimos, pagos};
 
 #[derive(Debug, thiserror::Error)]
 pub enum ReservaError {
@@ -157,7 +157,8 @@ pub fn proximo_inicio(
     )
 }
 
-/// Saves one booking per date: all of them, or none if any is taken.
+/// Saves one booking per date: all of them, or none if any is taken. A payment
+/// received at the same time goes to the first one.
 /// Returns the id of the first one.
 ///
 /// # Errors
@@ -202,6 +203,9 @@ pub fn crear(
         }
     }
     let primera = primera.expect("a validated booking has at least one date");
+    if let Some(pago) = &nueva.pago {
+        pagos::repositorio::guardar(&tx, primera, pago, ahora)?;
+    }
     tx.commit()?;
     Ok(primera)
 }

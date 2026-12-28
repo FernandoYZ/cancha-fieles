@@ -4,12 +4,15 @@ use chrono::NaiveDate;
 use maud::{Markup, html};
 
 use super::{
-    formulario::{Cotizacion, Errores, Formulario},
+    formulario::{Cotizacion, Errores, Formulario, SIN_PAGO},
     modelo::{Cancha, Estado, Reserva},
 };
 use crate::{
     dinero::Centimos,
-    pagos::{self, modelo::Pago},
+    pagos::{
+        self,
+        modelo::{Metodo, Pago},
+    },
     plantillas::{encabezado, mensaje_error, volver_al_detalle},
     programacion::{self, Vista},
     tiempo::{self, APERTURA, CIERRE, INTERVALO},
@@ -92,6 +95,7 @@ pub(super) fn formulario(
                     aria-describedby=[e.responsable.map(|_| "e-responsable")];
                 (mensaje_error("e-responsable", e.responsable))
             }
+            @if id.is_none() { (pago_inicial(f, e)) }
             div.campo {
                 label for="f-observaciones" { "Observaciones " span.opcional { "(opcional)" } }
                 textarea #f-observaciones name="observaciones" rows="2" maxlength="500" { (f.observaciones) }
@@ -115,6 +119,44 @@ pub(super) fn formulario(
                 input type="hidden" name="version" value=(f.version);
             }
             div.acciones { button.boton.principal type="submit" { (boton) } }
+        }
+    }
+}
+
+/// Payment received while booking, so it does not take a second visit.
+fn pago_inicial(f: &Formulario, e: &Errores) -> Markup {
+    let opcion = |clave: &str, nombre: &str, marcada: bool| {
+        html! {
+            label {
+                input type="radio" name="pago_metodo" value=(clave) checked[marcada];
+                span { (nombre) }
+            }
+        }
+    };
+    let ninguno = Metodo::leer(&f.pago_metodo).is_none();
+    html! {
+        div.pago-inicial {
+            fieldset.campo aria-describedby=[e.pago_metodo.map(|_| "e-pago-metodo")] {
+                legend { "¿Ya pagó?" }
+                div.opciones.neutras.dos-filas {
+                    (opcion(SIN_PAGO, "Todavía no", ninguno))
+                    @for m in Metodo::TODOS { (opcion(m.clave(), m.nombre(), f.pago_metodo == m.clave())) }
+                }
+                (mensaje_error("e-pago-metodo", e.pago_metodo))
+            }
+            div.campo.importe-inicial {
+                label for="f-pago-importe" { "¿Cuánto pagó? " span.opcional { "(en soles)" } }
+                div.con-boton {
+                    input #f-pago-importe type="text" name="pago_importe" value=(f.pago_importe)
+                        inputmode="decimal" autocomplete="off" maxlength="12" enterkeyhint="done"
+                        aria-invalid=[e.pago_importe.as_ref().map(|_| "true")]
+                        aria-describedby=[e.pago_importe.as_ref().map(|_| "e-pago-importe")];
+                    // app.js copies the price on screen into the field.
+                    button.boton type="button" data-copiar-precio { "Pagó todo" }
+                }
+                (mensaje_error("e-pago-importe", e.pago_importe.as_deref()))
+                p.nota.por-fecha { "El pago queda en la primera fecha." }
+            }
         }
     }
 }
@@ -149,7 +191,7 @@ pub(super) fn cotizacion(c: Cotizacion) -> Markup {
         return html! { p.nota { "Elige el horario para ver el precio." } };
     };
     html! {
-        p.total { "Precio" span.por-fecha { " por fecha" } strong { (precio) } }
+        p.total data-importe=(precio.numero()) { "Precio" span.por-fecha { " por fecha" } strong { (precio) } }
         @if let Some((antes, pagado)) = c.actual {
             // Sent back on save, to know that this price was on screen.
             input type="hidden" name="precio_visto" value=(precio.valor());

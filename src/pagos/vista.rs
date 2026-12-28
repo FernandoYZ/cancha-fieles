@@ -13,8 +13,8 @@ use crate::{
     tiempo,
 };
 
-/// Circle that fills up with the payments: empty, half or full.
-/// The shape tells the state, not only the color.
+/// Empty circle, half circle or check: the shape tells the state, not only
+/// the color of the label around it.
 pub(crate) fn indicador(estado: EstadoPago) -> Markup {
     html! { i class={ "pago " (estado.clave()) } aria-hidden="true" {} }
 }
@@ -29,7 +29,7 @@ pub(crate) fn cuenta(r: &Reserva, pagos: &[Pago]) -> Markup {
     html! {
         section.cobro aria-label="Pagos" {
             @if activa {
-                p.estado-pago { (indicador(r.estado_pago())) (r.estado_pago().nombre()) }
+                p class={ "estado-pago etiqueta " (r.estado_pago().clave()) } { (indicador(r.estado_pago())) (r.estado_pago().nombre()) }
             }
             dl.importes {
                 (importe("Precio total", r.precio))

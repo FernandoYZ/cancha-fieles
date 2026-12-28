@@ -34,9 +34,14 @@
 
   // "Todo el saldo" writes the balance; the server checks it again.
   document.addEventListener('click', (e) => {
-    const { importe } = e.target.dataset;
+    // "Pagó todo", while booking, takes the price of the time on screen.
+    const inicial = e.target.matches('[data-copiar-precio]');
+    const formulario = e.target.form;
+    const importe = inicial
+      ? formulario.querySelector('.total')?.dataset.importe
+      : e.target.matches('button') && e.target.dataset.importe;
     if (!importe) return;
-    const campo = e.target.form.elements.importe;
+    const campo = formulario.elements[inicial ? 'pago_importe' : 'importe'];
     campo.value = importe;
     campo.focus();
   });

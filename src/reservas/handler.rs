@@ -115,20 +115,27 @@ pub(crate) async fn crear(
     let nueva = match formulario.validar_nueva(ahora.date_naive()) {
         Ok(nueva) => nueva,
         Err(errores) => {
-            return rechazar(&state, &htmx, None, &formulario, errores, None).await;
+            return rechazar(&state, &htmx, None, &formulario, *errores, None).await;
         }
     };
     let (fecha, cantidad) = (nueva.datos.fecha, nueva.fechas.len());
+    let con_pago = nueva
+        .pago
+        .as_ref()
+        .map_or_else(String::new, |p| format!(" con un pago de {}", p.monto));
     match state
         .db
         .call(move |c| repositorio::crear(c, &nueva, ahora))
         .await
     {
         Ok(_) if cantidad > 1 => {
-            let mensaje = format!("{cantidad} separaciones registradas, una por semana");
+            let mensaje = format!("{cantidad} separaciones registradas, una por semana{con_pago}");
             guardado(&state, &htmx, fecha, &mensaje).await
         }
-        Ok(_) => guardado(&state, &htmx, fecha, "Separación registrada").await,
+        Ok(_) => {
+            let mensaje = format!("Separación registrada{con_pago}");
+            guardado(&state, &htmx, fecha, &mensaje).await
+        }
         Err(error) => rechazar_por_datos(&state, &htmx, None, &formulario, error).await,
     }
 }
@@ -195,7 +202,7 @@ pub(crate) async fn modificar(
     let datos = match formulario.validar_cambio(ahora.date_naive(), actual.fecha) {
         Ok(datos) => datos,
         Err(errores) => {
-            return rechazar(&state, &htmx, Some(id), &formulario, errores, None).await;
+            return rechazar(&state, &htmx, Some(id), &formulario, *errores, None).await;
         }
     };
     // A missing version never matches, so it is reported as outdated.

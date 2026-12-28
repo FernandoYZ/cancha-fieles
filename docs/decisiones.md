@@ -35,6 +35,7 @@
 - **Reglas en dos niveles**, como los cruces: el servidor valida dentro de la transacción para explicar el problema, y los triggers rechazan pagos por encima del precio, pagos en canceladas y cualquier edición o borrado de un pago.
 - **Pago enviado dos veces:** el formulario lleva cuántos pagos tenía el historial (`pagos_vistos`). Si ya hay otro, se muestra el saldo actual y se pide revisar. Importa porque un pago duplicado no se podría borrar.
 - **Precio visto antes de guardar:** al modificar, el formulario lleva el precio que estaba en pantalla (`precio_visto`). Solo se compara con el calculado; nunca se guarda lo que manda el navegador.
+- **El estado de pago es una etiqueta clara sobre la tarjeta**, no un color de tarjeta: ese color ya identifica la cancha. El símbolo y la palabra acompañan al color. Antes era solo un círculo y no se distinguía sin abrir la separación.
 - **Las canceladas con pagos se listan al final de su día.** Sin eso no habría forma de llegar a ellas.
 - **Una cancelada no muestra saldo:** el negocio no definió si se sigue debiendo.
 

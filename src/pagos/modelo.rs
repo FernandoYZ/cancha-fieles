@@ -81,6 +81,19 @@ impl EstadoPago {
     }
 }
 
+/// Reads the amount of a payment. The error is the text for the user.
+///
+/// # Errors
+///
+/// When it is not an amount, or not a positive one.
+pub fn leer_importe(texto: &str) -> Result<Centimos, &'static str> {
+    match Centimos::leer(texto) {
+        None => Err("Escribe el importe en soles, por ejemplo 40 o 40.50."),
+        Some(monto) if monto <= Centimos::CERO => Err("El importe debe ser mayor que cero."),
+        Some(monto) => Ok(monto),
+    }
+}
+
 /// Payment data already validated, except against the balance.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct NuevoPago {
