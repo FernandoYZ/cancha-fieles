@@ -391,6 +391,10 @@ a, button, label { touch-action: manipulation; }
 .tabla th a { display: grid; align-items: center; height: 100%; text-decoration: underline; text-decoration-color: var(--linea); text-underline-offset: .2em; }
 .tabla td:last-child { font-weight: 750; }
 .tabla .cero { color: var(--tinta-2); font-weight: 500; }
+@media (max-width: 29.99rem) {
+  .tabla :is(th, td) { font-stretch: 72%; }
+  .tarjeta .importes dd { font-stretch: 82%; }
+}
 
 .filas { display: grid; list-style: none; }
 .filas li { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: .75rem; min-height: 3rem; padding: .3rem 0; }
