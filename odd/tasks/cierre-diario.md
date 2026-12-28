@@ -22,6 +22,7 @@ Supuestos: las canceladas se cuentan por la fecha de la separación y no suman s
 Riesgo: ítem 1 (migración sobre datos reales y cierres que no se pueden reconstruir).
 
 ## Log
+- L3 (2026-12-27) Pausa: el usuario apaga la laptop. La verificación independiente se detuvo sin informe: repetirla desde cero antes de dar T3 por terminada (migración 003 a 004, dinero por día, cierres y pagos simultáneos, fotografía inmutable, atendidas en series, pendientes, entradas hostiles, funciones anteriores). Ya hecho en T3: recorrido en navegador, documentación y ensayo de la migración sobre una copia de la base local (1875 separaciones idénticas, integridad correcta). RDD apagado. Sin subir ni desplegar.
 - L2 (2026-12-27) Evidencia: 21 pruebas HTTP en rojo antes de implementar; 102 en verde (22 unitarias, 80 HTTP); clippy limpio; recorrido en Chromium 24/24 a 360, 1024, 1366 y 1600 px, sin errores de consola. Decisiones: `atendida_at` como columna, `valor_reservas` y `ultimo_pago_id` en el cierre, sin "Separar" en la pantalla de cierre.
 - L1 (2026-12-27) Pedido, textual:
 
