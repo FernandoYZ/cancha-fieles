@@ -44,6 +44,7 @@
 - **Sin cierre de jornada.** Lo usa una sola persona, así que cerrar el día era un paso sin destinatario. Se quitaron el botón, el historial y la tabla (migración 005); los ingresos se calculan siempre desde `pagos`. La 004 se conserva porque ya se había aplicado a la base local, donde no había ningún cierre guardado.
 - **La recaudación sale de `pagos` por `fecha_pago`**, nunca por la fecha de la separación. Todas las marcas de tiempo llevan la hora de Lima (`-05:00`), así que un período es el rango de texto entre su primera fecha y la siguiente a la última, y usa un índice.
 - **Una sola consulta agrupada** por día, cancha y método da todas las cifras, así que siempre coinciden entre sí.
+- **El color del dinero tiene un solo significado:** verde es lo recibido y rojo lo que falta cobrar. Un cero no lleva color, y lo que se desglosa por cancha o por método queda neutro para no competir con el total.
 - **Una cancha inactiva solo aparece si recibió dinero** en esas fechas. Sin eso, el total no coincidiría con la suma de las canchas.
 - **"Atendida" es una columna (`atendida_at`), no un tercer `estado`.** Una atendida sigue ocupando su horario y aceptando pagos, igual que cualquier activa. Un estado nuevo obligaba a reconstruir la tabla con datos reales y a cambiar cada consulta y trigger que pregunta por `activa`.
 

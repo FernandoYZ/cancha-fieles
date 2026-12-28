@@ -154,12 +154,14 @@ fn fechas(desde: NaiveDate, hasta: NaiveDate) -> Markup {
 }
 
 // ---- Money ----
+// Green (`entra`) is money received and red (`falta`) money still owed, nothing
+// else. Zero has no color, and a label always says the same as the color.
 
 /// Money that came in on these dates, whatever booking it was for.
 fn recibido(i: &Ingresos) -> Markup {
     html! {
         section.tarjeta {
-            p.total-dia { "Total recibido " strong { (i.total()) } }
+            p.total-dia { "Total recibido " strong.entra[i.total() > Centimos::CERO] { (i.total()) } }
             dl.importes.por-cancha {
                 @for c in &i.canchas { (importe(&c.cancha, c.total)) }
             }
@@ -196,7 +198,7 @@ fn por_dia(i: &Ingresos) -> Markup {
                                         a href=(Periodo::Dia(d.fecha).url()) { (tiempo::fecha_corta(d.fecha)) }
                                     }
                                     @for m in &d.canchas { (monto(*m)) }
-                                    (monto(d.total()))
+                                    td.entra { (d.total()) }
                                 }
                             }
                         }
@@ -218,7 +220,7 @@ fn pagos(movimientos: &[Movimiento]) -> Markup {
                     li {
                         a href={ "/reservas/" (m.reserva_id) } {
                             strong { (m.responsable) }
-                            strong.monto { (m.pago.monto) }
+                            strong.monto.entra { (m.pago.monto) }
                             span {
                                 (m.pago.metodo.nombre()) ", " (tiempo::hora_de(&m.pago.fecha)) ". "
                                 (m.cancha) ", " (tiempo::fecha_corta(m.fecha_reserva))
@@ -254,12 +256,12 @@ fn por_cobrar(p: &Pantalla) -> Markup {
         html! {
             li {
                 @if deuda.cantidad == 0 {
-                    p { (etiqueta) } p { "Nada pendiente" }
+                    p { (etiqueta) } p.marca.si { "Nada pendiente" }
                 } @else {
                     a href={ "/ingresos/pendientes?" (consulta) } {
                         strong { (etiqueta) }
                         span { (separaciones(deuda.cantidad)) }
-                        strong.monto { (deuda.saldo) }
+                        strong.monto.falta { (deuda.saldo) }
                     }
                 }
             }
@@ -285,7 +287,7 @@ pub(super) fn pendientes(hasta: NaiveDate, reservas: &[Reserva], deuda: Deuda) -
     html! {
         (encabezado("Falta cobrar", &Periodo::Dia(hasta).url()))
         div.panel-cuerpo {
-            p.total { (separaciones(deuda.cantidad)) strong { (deuda.saldo) } }
+            p.total { (separaciones(deuda.cantidad)) strong.falta[deuda.cantidad > 0] { (deuda.saldo) } }
             ul.filas.deudas {
                 @for r in reservas {
                     li {
@@ -298,7 +300,7 @@ pub(super) fn pendientes(hasta: NaiveDate, reservas: &[Reserva], deuda: Deuda) -
                             dl.importes {
                                 (importe("Precio", r.precio))
                                 (importe("Pagado", r.pagado))
-                                (importe("Saldo", r.saldo()))
+                                div { dt { "Saldo" } dd.falta { (r.saldo()) } }
                             }
                         }
                     }
