@@ -22,6 +22,9 @@ pub(crate) struct Consulta {
     pub(super) rev: String,
 }
 
+/// Longest range listed day by day, about two months.
+const MAX_DIAS: i64 = 62;
+
 /// Dates the income is added over.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(crate) enum Periodo {
@@ -82,6 +85,23 @@ impl Periodo {
         }
     }
 
+    /// A long range is easier to read month by month.
+    pub(super) fn por_mes(self) -> bool {
+        (self.hasta() - self.desde()).num_days() >= MAX_DIAS
+    }
+
+    /// The part of this period inside the month of a date, so opening it adds
+    /// up to the same amount.
+    pub(super) fn dentro_del_mes(self, fecha: NaiveDate) -> Self {
+        let mes = Self::mes(fecha);
+        let (desde, hasta) = (self.desde().max(mes.desde()), self.hasta().min(mes.hasta()));
+        if (desde, hasta) == (mes.desde(), mes.hasta()) {
+            mes
+        } else {
+            Self::Fechas(desde, hasta)
+        }
+    }
+
     pub(crate) fn url(self) -> String {
         match self {
             Self::Dia(f) => format!("/ingresos?ver=dia&fecha={f}"),
@@ -108,6 +128,19 @@ pub struct Ingresos {
 impl Ingresos {
     pub fn total(&self) -> Centimos {
         self.canchas.iter().map(|c| c.total).sum()
+    }
+
+    /// `dias` added by month, each with the first of its days with payments.
+    pub fn meses(&self) -> Vec<Dia> {
+        self.dias
+            .chunk_by(|a, b| (a.fecha.year(), a.fecha.month()) == (b.fecha.year(), b.fecha.month()))
+            .map(|dias| Dia {
+                fecha: dias[0].fecha,
+                canchas: (0..self.canchas.len())
+                    .map(|i| dias.iter().map(|d| d.canchas[i]).sum())
+                    .collect(),
+            })
+            .collect()
     }
 }
 

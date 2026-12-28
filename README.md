@@ -111,7 +111,7 @@ La entrada "Ingresos" muestra cuánto se recibió en cada cancha y en total. No 
 - **Período:** Día, Semana (de lunes a domingo), Mes, o Fechas para elegir desde y hasta. Las flechas pasan al anterior o al siguiente.
 - **Total recibido:** por cancha y por método. Cada pago cuenta el día en que se registró: un adelanto del sábado cuenta el sábado, aunque se juegue el domingo. Lo pagado de una separación cancelada sigue contando.
 - **Falta cobrar:** el saldo de las separaciones de esas fechas y, aparte, el de fechas anteriores. No está sumado en lo recibido. Al tocarlo se abre la lista, con precio, pagado y saldo.
-- **Día por día:** los días con pagos, por cancha. Al tocar uno se ven sus pagos.
+- **Día por día:** los días con pagos, por cancha. Al tocar uno se ven sus pagos. Un rango de más de 62 días se muestra mes por mes.
 
 **Atendida** se marca a mano desde el detalle, a partir de la fecha de la separación. No depende de la hora ni del pago. La marca se puede quitar. Una atendida no se cancela sin quitar antes la marca, y moverla a otra fecha la quita.
 

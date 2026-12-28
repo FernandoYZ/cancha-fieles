@@ -153,6 +153,11 @@ pub fn fecha_corta(fecha: NaiveDate) -> String {
     format!("{} {} {}", dia_corto(fecha), fecha.day(), &mes(fecha)[..3])
 }
 
+/// `ene 2027`.
+pub fn mes_corto(fecha: NaiveDate) -> String {
+    format!("{} {}", &mes(fecha)[..3], fecha.year())
+}
+
 /// `lunes 4 de enero de 2027`.
 pub fn fecha_larga(fecha: NaiveDate) -> String {
     format!(

@@ -3,7 +3,7 @@ use maud::{Markup, html};
 
 use super::{
     handler::Pantalla,
-    modelo::{Deuda, Ingresos, Movimiento, Periodo},
+    modelo::{Deuda, Dia, Ingresos, Movimiento, Periodo},
 };
 use crate::{
     dinero::Centimos,
@@ -45,7 +45,7 @@ pub(super) fn pantalla(p: &Pantalla) -> Markup {
                 @if matches!(p.periodo, Periodo::Dia(_)) {
                     (pagos(&p.pagos))
                 } @else {
-                    (por_dia(&p.ingresos))
+                    (desglose(p.periodo, &p.ingresos))
                 }
             }
             (barra(Pestana::Ingresos, p.periodo.referencia(p.hoy), p.hoy))
@@ -173,32 +173,51 @@ fn recibido(i: &Ingresos) -> Markup {
     }
 }
 
-fn por_dia(i: &Ingresos) -> Markup {
+/// Day by day, or month by month when there are too many days.
+fn desglose(periodo: Periodo, i: &Ingresos) -> Markup {
+    let filas: Vec<_> = if periodo.por_mes() {
+        let fila = |m: Dia| {
+            let mes = periodo.dentro_del_mes(m.fecha);
+            (mes, tiempo::mes_corto(m.fecha), m)
+        };
+        i.meses().into_iter().map(fila).collect()
+    } else {
+        let fila = |d: &Dia| {
+            let dia = Periodo::Dia(d.fecha);
+            (dia, tiempo::fecha_corta(d.fecha), d.clone())
+        };
+        i.dias.iter().map(fila).collect()
+    };
+    let (titulo, unidad) = if periodo.por_mes() {
+        ("Mes por mes", "Mes")
+    } else {
+        ("Día por día", "Día")
+    };
     let monto = |m: Centimos| html! { td.cero[m == Centimos::CERO] { (m) } };
     html! {
         section.tarjeta.ancha {
-            h2 { "Día por día" }
-            @if i.dias.is_empty() {
+            h2 { (titulo) }
+            @if filas.is_empty() {
                 p.nota { "No hay pagos en estas fechas." }
             } @else {
                 div.tabla {
                     table {
                         thead {
                             tr {
-                                th scope="col" { "Día" }
+                                th scope="col" { (unidad) }
                                 @for c in &i.canchas { th scope="col" { (c.cancha) } }
                                 th scope="col" { "Total" }
                             }
                         }
                         tbody hx-boost="true" hx-target="#ingresos"
                             hx-swap="outerHTML show:window:top" hx-push-url="true" {
-                            @for d in &i.dias {
+                            @for (destino, nombre, fila) in &filas {
                                 tr {
                                     th scope="row" {
-                                        a href=(Periodo::Dia(d.fecha).url()) { (tiempo::fecha_corta(d.fecha)) }
+                                        a href=(destino.url()) { (nombre) }
                                     }
-                                    @for m in &d.canchas { (monto(*m)) }
-                                    td.entra { (d.total()) }
+                                    @for m in &fila.canchas { (monto(*m)) }
+                                    td.entra { (fila.total()) }
                                 }
                             }
                         }

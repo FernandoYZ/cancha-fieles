@@ -54,10 +54,22 @@ impl Centimos {
     }
 }
 
-/// `S/40`, `S/39.50`.
+/// `S/40`, `S/39.50`, `S/10,900`: to be read, never to fill a form.
 impl fmt::Display for Centimos {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        write!(f, "S/{}", self.numero())
+        let numero = self.numero();
+        let (signo, numero) = numero
+            .strip_prefix('-')
+            .map_or(("", &*numero), |resto| ("-", resto));
+        let (soles, centimos) = numero.split_at(numero.find('.').unwrap_or(numero.len()));
+        write!(f, "S/{signo}")?;
+        for (i, digito) in soles.chars().enumerate() {
+            if i > 0 && (soles.len() - i).is_multiple_of(3) {
+                f.write_str(",")?;
+            }
+            write!(f, "{digito}")?;
+        }
+        f.write_str(centimos)
     }
 }
 
@@ -124,5 +136,11 @@ mod tests {
         assert_eq!(Centimos(3950).to_string(), "S/39.50");
         assert_eq!(Centimos(5).to_string(), "S/0.05");
         assert_eq!(Centimos::CERO.to_string(), "S/0");
+        assert_eq!(Centimos(99_999).to_string(), "S/999.99");
+        assert_eq!(Centimos(100_000).to_string(), "S/1,000");
+        assert_eq!(Centimos(123_456_789).to_string(), "S/1,234,567.89");
+        assert_eq!(Centimos(-1_090_050).to_string(), "S/-10,900.50");
+        // What goes into a form has to be readable by `leer`.
+        assert_eq!(Centimos(100_000).numero(), "1000");
     }
 }

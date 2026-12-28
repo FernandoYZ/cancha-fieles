@@ -152,6 +152,40 @@ async fn el_rango_elegido_incluye_sus_dos_extremos() {
 }
 
 #[tokio::test]
+async fn un_rango_largo_se_agrupa_por_mes_y_cada_mes_suma_lo_mismo_al_abrirlo() {
+    let app = tres_dias().await;
+    // 62 days are still listed one by one.
+    let r = app
+        .ingresos("ver=fechas&desde=2026-10-28&hasta=2026-12-28")
+        .await;
+    contiene(&r, &["Día por día", "lun 28 dic S/20 S/0 S/0 S/20"]);
+
+    let r = app
+        .ingresos("ver=fechas&desde=2026-10-27&hasta=2026-12-28")
+        .await;
+    contiene(
+        &r,
+        &[
+            "Total recibido S/140",
+            "Mes por mes",
+            "dic 2026 S/90 S/50 S/0 S/140",
+        ],
+    );
+    assert!(!texto(&r).contains("lun 28 dic"));
+    // The range ends before the month does, so the link keeps that end.
+    let href = "href=\"/ingresos?ver=fechas&amp;desde=2026-12-01&amp;hasta=2026-12-28\"";
+    assert!(r.cuerpo.contains(href), "{}", r.cuerpo);
+
+    let r = app
+        .ingresos("ver=fechas&desde=2026-01-01&hasta=2026-12-31")
+        .await;
+    assert!(
+        r.cuerpo
+            .contains("href=\"/ingresos?ver=mes&amp;fecha=2026-12-01\"")
+    );
+}
+
+#[tokio::test]
 async fn una_direccion_incompleta_o_invalida_muestra_hoy() {
     let app = tres_dias().await;
     for consulta in [
