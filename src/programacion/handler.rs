@@ -11,8 +11,9 @@ use tokio_rusqlite::rusqlite;
 use super::{Programa, Vista, url, vista};
 use crate::{
     app::AppState,
-    cierre, db,
+    db,
     error::AppError,
+    ingresos,
     plantillas::{self, htmx::Htmx},
     reservas::repositorio,
     tiempo,
@@ -83,17 +84,18 @@ async fn cargar(state: &AppState, vista: Vista, fecha: NaiveDate) -> Result<Prog
     })
 }
 
-/// Answer to a saved change, plus a notice: the daily closing when the user was
-/// there, or the schedule on the date affected, in the view they had. The panel closes on `panel-cerrar`.
+/// Answer to a saved change, plus a notice: the income when the user was there,
+/// or the schedule on the date affected, in the view they had. The panel closes
+/// on `panel-cerrar`.
 pub(crate) async fn tras_guardar(
     state: &AppState,
     htmx: &Htmx,
     fecha: NaiveDate,
     mensaje: &str,
 ) -> Result<Response, AppError> {
-    if let Some(en_pantalla) = &htmx.cierre_actual {
-        let fecha = tiempo::leer_fecha_o(en_pantalla, (state.ahora)().date_naive());
-        return cierre::handler::tras_guardar(state, fecha, &plantillas::aviso_oob(mensaje)).await;
+    if let Some(en_pantalla) = &htmx.ingresos_actual {
+        let aviso = plantillas::aviso_oob(mensaje);
+        return ingresos::handler::tras_guardar(state, en_pantalla, &aviso).await;
     }
     let vista = htmx
         .vista_actual

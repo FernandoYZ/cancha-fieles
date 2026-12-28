@@ -20,6 +20,7 @@ const MIGRACIONES: &[&str] = &[
     include_str!("../migrations/002_usuarios.sql"),
     include_str!("../migrations/003_pagos.sql"),
     include_str!("../migrations/004_cierres.sql"),
+    include_str!("../migrations/005_sin_cierres.sql"),
 ];
 
 #[derive(Debug, thiserror::Error)]
@@ -199,7 +200,7 @@ mod tests {
 
     /// Upgrades a database of the second delivery, with prices and payments.
     #[test]
-    fn migrar_agrega_los_cierres_sin_cambiar_reservas_ni_pagos() {
+    fn migrar_desde_la_segunda_entrega_no_cambia_reservas_ni_pagos() {
         let mut c = primera_entrega();
         c.execute_batch(MIGRACIONES[2]).unwrap();
         c.pragma_update(None, "user_version", 3).unwrap();
@@ -223,10 +224,10 @@ mod tests {
         let antes = (sin_precio(&c), todo(&c));
         migrar(&mut c, None).unwrap();
         assert_eq!((sin_precio(&c), todo(&c)), antes);
-        // Nobody is taken as attended, and no closing is made up.
+        // Nobody is taken as attended, and nothing is left of the closings.
         let inventado: i64 = c
             .query_row(
-                "SELECT (SELECT COUNT(atendida_at) FROM reserva) + (SELECT COUNT(*) FROM cierres_diarios)",
+                "SELECT (SELECT COUNT(atendida_at) FROM reserva) + (SELECT COUNT(*) FROM sqlite_schema WHERE name LIKE '%cierre%')",
                 [],
                 |r| r.get(0),
             )

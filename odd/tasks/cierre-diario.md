@@ -6,22 +6,27 @@ Objetivo: saber cuánto se recibió cada día, qué falta cobrar y dejar una fot
 - S2 Recaudación por método, "según la fecha efectiva de registro del pago" (sábado S/30, domingo S/70). "Total recaudado = efectivo + Yape + transferencia", con consultas SQL agregadas e índices por fecha, en céntimos.
 - S3 Pendientes de cobro: responsable, cancha, fecha, horario, precio, pagado, saldo y estado de pago; los de la fecha y los "acumulados de fechas anteriores, claramente diferenciados".
 - S4 Atendida es un estado operativo explícito: "No inferir que una reserva fue atendida solamente porque su horario ya pasó." Puede estar atendida y con saldo.
-- S5 Cerrar una jornada: fotografía de los indicadores de la sección 7 y su hora. No modifica reservas ni pagos. "No permitir dos cierres activos para la misma fecha", "No eliminar cierres silenciosamente".
-- S6 "Si se detectan movimientos posteriores, mostrar una advertencia de que existen movimientos posteriores al cierre." La fotografía no cambia.
-- S7 Historial de cierres: fecha, total, efectivo, Yape, transferencia, atendidas y estado; abre el detalle; navegación por fechas.
+- S5 a S7 (cierre, movimientos posteriores e historial): retirados por el pedido L4.
 - S8 Migración versionada y aditiva; HTMX en las operaciones de la sección 11; responsive; día local de `America/Lima`.
 - S9 Pruebas de la sección 13 y documentación. Exclusiones: sección 14. Guía visual: la página de cierre de `cnsv-kiosco`.
+- S10 Ingresos (reemplaza al cierre): "el ingreso que hay por cancha, durnate el día, si es posible en un rango que ella decida (semanal o durante el mes)", "la ganacia que hay por cada cancha y de manera general", "simple y funcional para que sea fácil de usar".
 
 Supuestos: las canceladas se cuentan por la fecha de la separación y no suman saldo ni valor. Sus pagos sí cuentan como recibidos en su fecha. Solo se cierra hoy o una fecha pasada. Solo se marca atendida desde su fecha.
 
 ## Tasks
 - [x] T1 Datos: migración 004, marca de atendida, consultas y cierre (S1-S6, S8), inline
 - [x] T2 Pantallas: cierre diario, pendientes, confirmación e historial (S1-S8), inline
-- [ ] T3 Recorrido en navegador, documentación y verificación independiente (S9), inline y verificador
+- [x] T3 Recorrido en navegador y documentación (S9), inline; la verificación independiente del cierre ya no aplica
+- [x] T4 Página de ingresos por cancha y período, sin cierre; migración 005 (S10), inline
 
 Riesgo: ítem 1 (migración sobre datos reales y cierres que no se pueden reconstruir).
 
 ## Log
+- L5 (2026-12-28) Evidencia: 98 pruebas en verde (22 unitarias, 76 HTTP), clippy limpio. Migración 004 a 005 ensayada sobre una copia de la base local: 1875 separaciones y 3 pagos idénticos, integridad correcta, 0 cierres guardados. Recorrido en Chromium a 360, 1024 y 1440 px sin errores de consola. Supuesto: "ganancia" es dinero recibido; no hay gastos en el sistema. Sin subir ni desplegar.
+- L4 (2026-12-28) Pedido, textual:
+
+  > vamos a mejorar lo que es el cierre, según el cliente no es que haya un cierre diario, al final solo lo usará un solo usuario, sería una acción innecesaria tener un boton que diga "Cerrar Jornada" si solo lo usará valeria. Ella quiere saber el ingreso que hay por cancha, durnate el día, si es posible en un rango que ella decida (semanal o durante el mes) pero tampoco tan complicado, simple y funcional para que sea fácil de usar. Obviamente la ganacia que hay por cada cancha y de manera general. Hay que corregir la página de cierre o cambiarle de nombre. Creo que se detuvo
+
 - L3 (2026-12-27) Pausa: el usuario apaga la laptop. La verificación independiente se detuvo sin informe: repetirla desde cero antes de dar T3 por terminada (migración 003 a 004, dinero por día, cierres y pagos simultáneos, fotografía inmutable, atendidas en series, pendientes, entradas hostiles, funciones anteriores). Ya hecho en T3: recorrido en navegador, documentación y ensayo de la migración sobre una copia de la base local (1875 separaciones idénticas, integridad correcta). RDD apagado. Sin subir ni desplegar.
 - L2 (2026-12-27) Evidencia: 21 pruebas HTTP en rojo antes de implementar; 102 en verde (22 unitarias, 80 HTTP); clippy limpio; recorrido en Chromium 24/24 a 360, 1024, 1366 y 1600 px, sin errores de consola. Decisiones: `atendida_at` como columna, `valor_reservas` y `ultimo_pago_id` en el cierre, sin "Separar" en la pantalla de cierre.
 - L1 (2026-12-27) Pedido, textual:

@@ -70,11 +70,6 @@ pub(crate) fn aviso_oob(mensaje: &str) -> Markup {
     html! { div #aviso hx-swap-oob="innerHTML" { p { (mensaje) } } }
 }
 
-/// Problem that travels next to the main fragment of a response.
-pub(crate) fn error_oob(mensaje: &str) -> Markup {
-    html! { div #aviso hx-swap-oob="innerHTML" { (aviso_error(mensaje)) } }
-}
-
 pub(crate) fn aviso_error(mensaje: &str) -> Markup {
     html! { p.error role="alert" { (mensaje) } }
 }

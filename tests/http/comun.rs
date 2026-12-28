@@ -169,6 +169,12 @@ impl App {
             .await
     }
 
+    /// Books 17:00 to 19:00 (S/90).
+    pub async fn separar(&self, cancha: u8, fecha: &str) {
+        let r = self.reservar(cancha, fecha, "17:00", "19:00").await;
+        assert_eq!(r.estado, StatusCode::OK, "{}", texto(&r));
+    }
+
     /// Registers a payment, having seen `vistos` payments on the form.
     pub async fn pagar(&self, reserva: i64, importe: &str, metodo: &str, vistos: u8) -> Respuesta {
         self.post(
@@ -218,4 +224,12 @@ pub fn texto(r: &Respuesta) -> String {
         }
     }
     limpio.split_whitespace().collect::<Vec<_>>().join(" ")
+}
+
+#[track_caller]
+pub fn contiene(r: &Respuesta, partes: &[&str]) {
+    let t = texto(r);
+    for parte in partes {
+        assert!(t.contains(parte), "missing {parte:?} in: {t}");
+    }
 }

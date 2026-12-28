@@ -3,7 +3,7 @@ use maud::{Markup, html};
 
 use super::{Programa, Vista, url};
 use crate::{
-    cierre,
+    ingresos::Periodo,
     pagos::{modelo::EstadoPago, vista::indicador},
     plantillas,
     reservas::modelo::{Cancha, Reserva},
@@ -138,20 +138,20 @@ pub(crate) fn tira_de_dias(
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(crate) enum Pestana {
     Programa(Vista),
-    Cierre,
+    Ingresos,
 }
 
 /// Screens and main action: a bottom bar on phones, top right on a laptop.
-/// The daily closing has its own main action, so it does not show "Separar".
+/// The income is only for looking, so it does not show "Separar".
 pub(crate) fn barra(actual: Pestana, fecha: NaiveDate, hoy: NaiveDate) -> Markup {
-    let en_programa = actual != Pestana::Cierre;
+    let en_programa = actual != Pestana::Ingresos;
     let opcion = |pestana: Pestana, texto: &str, trazo: &str| {
         let destino = match pestana {
             Pestana::Programa(vista) => url(vista, fecha),
-            Pestana::Cierre => cierre::url(fecha),
+            Pestana::Ingresos => Periodo::Dia(fecha).url(),
         };
-        // Between the schedule and the closing, the whole page changes.
-        let parcial = en_programa && pestana != Pestana::Cierre;
+        // Between the schedule and the income, the whole page changes.
+        let parcial = en_programa && pestana != Pestana::Ingresos;
         html! {
             a href=(destino) aria-current=[(actual == pestana).then_some("page")]
                 hx-boost=[parcial.then_some("true")] hx-target=[parcial.then_some("#programa")]
@@ -176,7 +176,7 @@ pub(crate) fn barra(actual: Pestana, fecha: NaiveDate, hoy: NaiveDate) -> Markup
                     "Separar"
                 }
             }
-            (opcion(Pestana::Cierre, "Cierre", "M4 7h16v11H4zM12 15a2.5 2.5 0 1 0 0-5 2.5 2.5 0 0 0 0 5z"))
+            (opcion(Pestana::Ingresos, "Ingresos", "M4 7h16v11H4zM12 15a2.5 2.5 0 1 0 0-5 2.5 2.5 0 0 0 0 5z"))
         }
     }
 }

@@ -211,7 +211,7 @@
 
   // Changes made on another device: check every 30 s and when coming back.
   // An open panel waits, because its form writes into the current screen.
-  const pantalla = () => porId('programa') ?? porId('cierre');
+  const pantalla = () => porId('programa') ?? porId('ingresos');
   function refrescar() {
     if (document.visibilityState === 'visible' && !panel.open && pantalla()) {
       htmx.trigger(pantalla(), 'refrescar');

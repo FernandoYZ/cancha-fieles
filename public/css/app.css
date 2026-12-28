@@ -62,7 +62,7 @@ a, button, label { touch-action: manipulation; }
 /* ---- Schedule: header ---- */
 
 #programa { height: 100dvh; }
-#programa, #cierre { display: grid; grid-template: auto minmax(0, 1fr) auto / minmax(0, 1fr); }
+#programa, #ingresos { display: grid; grid-template: auto minmax(0, 1fr) auto / minmax(0, 1fr); }
 
 .cabecera {
   display: grid; grid-template-columns: 1fr auto auto; align-items: center; gap: .55rem .35rem;
@@ -100,7 +100,7 @@ a, button, label { touch-action: manipulation; }
 /* On phones, the week header fits its arrows next to the date. */
 /* The session is one tap away in the day view; here there is no room for it. */
 @media (max-width: 63.99rem) { .semana .cuenta { display: none; } }
-:is(.semana, .historial) .fechas { grid-column: 3; margin: 0 -.6rem 0 0; }
+:is(.semana, .mes) .fechas { grid-column: 3; margin: 0 -.6rem 0 0; }
 .semana .hoy { padding: .55rem .8rem; }
 
 /* ---- Schedule: courts ---- */
@@ -357,27 +357,40 @@ a, button, label { touch-action: manipulation; }
 .acciones { display: grid; gap: .5rem; padding-top: .25rem; }
 .acciones .boton { width: 100%; }
 
-/* ---- Daily closing: the page scrolls, the bar stays ---- */
+/* ---- Income: the page scrolls, the bar stays ---- */
 
-#cierre { min-height: 100dvh; align-content: start; }
-#cierre .barra { position: sticky; bottom: 0; grid-template-columns: repeat(3, 1fr); }
-.cierre-cuerpo { display: grid; align-content: start; gap: .8rem; width: 100%; max-width: 64rem; min-width: 0; margin: 0 auto; padding: .4rem .9rem 1.5rem; }
-.cierre-titulo { display: flex; flex-wrap: wrap; align-items: center; gap: .3rem .6rem; }
-.cierre-titulo h1 { margin: 0; font-size: 1.15rem; font-weight: 800; line-height: 1.3; }
-.etiqueta:is(.cierre-titulo p, .cierres p, .deudas p) { width: fit-content; padding: .1rem .55rem; border-radius: 6px; font-size: .85rem; font-weight: 700; }
-.enlace { margin-left: auto; padding: .6rem 0; font-weight: 650; text-decoration: underline; text-underline-offset: .2em; }
+#ingresos { min-height: 100dvh; align-content: start; }
+#ingresos .barra { position: sticky; bottom: 0; grid-template-columns: repeat(3, 1fr); }
+.ingresos-cuerpo { display: grid; align-content: start; gap: .8rem; width: 100%; max-width: 64rem; min-width: 0; margin: 0 auto; padding: .4rem .9rem 1.5rem; }
+.periodo { display: grid; gap: .8rem; }
+.periodo h1 { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+.selector { display: grid; grid-template-columns: repeat(4, 1fr); padding: .2rem; border-radius: 12px; background: var(--suave); }
+.selector a { display: grid; place-items: center; min-height: 2.75rem; border-radius: 10px; color: var(--tinta-2); font-weight: 600; }
+.selector a[aria-current] { background: var(--papel); color: var(--tinta); font-weight: 750; }
+.elegir { display: grid; grid-template-columns: 1fr 1fr; gap: .6rem; }
+.elegir label { display: grid; gap: .25rem; min-width: 0; font-size: .9rem; font-weight: 600; }
+.elegir input { width: 100%; min-width: 0; min-height: 2.9rem; padding: .4rem .6rem; border: 1px solid var(--linea); border-radius: 10px; background: var(--papel); color: inherit; font: inherit; font-size: 1rem; }
+.elegir .boton { grid-column: 1 / -1; }
+.deudas p.etiqueta { width: fit-content; padding: .1rem .55rem; border-radius: 6px; font-size: .85rem; font-weight: 700; }
 
 .tarjeta { display: grid; align-content: start; gap: .7rem; min-width: 0; padding: 1rem 1.1rem; border-radius: 14px; background: var(--papel); }
-.tarjeta h2, .posteriores h2 { font-size: 1rem; font-weight: 750; }
+.tarjeta h2 { font-size: 1rem; font-weight: 750; }
 .tarjeta .nota { font-size: .88rem; line-height: 1.35; }
 .total-dia { font-weight: 600; }
 .total-dia strong { display: block; font-size: 2.4rem; font-weight: 800; letter-spacing: -.02em; line-height: 1.1; font-variant-numeric: tabular-nums; }
 .tarjeta .importes { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: .5rem .6rem; }
-.tarjeta .cantidades { grid-template-columns: repeat(4, minmax(0, 1fr)); padding-bottom: .7rem; border-bottom: 1px solid var(--linea); }
+.tarjeta .por-cancha { padding-bottom: .7rem; border-bottom: 1px solid var(--linea); }
 .tarjeta .importes dt { font-stretch: 78%; }
-.cerrar-jornada { width: 100%; }
 
-.columnas { display: grid; gap: .8rem; min-width: 0; }
+.tabla { overflow-x: auto; }
+.tabla table { width: 100%; border-collapse: collapse; font-variant-numeric: tabular-nums; }
+.tabla :is(th, td) { padding: 0 0 0 .4rem; font-stretch: 85%; height: 2.75rem; border-top: 1px solid var(--linea); text-align: right; font-weight: 500; white-space: nowrap; }
+.tabla :is(th, td):first-child { padding-left: 0; text-align: left; }
+.tabla thead th { height: 2rem; border: 0; color: var(--tinta-2); font-size: .85rem; font-stretch: 78%; }
+.tabla th a { display: grid; align-items: center; height: 100%; text-decoration: underline; text-decoration-color: var(--linea); text-underline-offset: .2em; }
+.tabla td:last-child { font-weight: 750; }
+.tabla .cero { color: var(--tinta-2); font-weight: 500; }
+
 .filas { display: grid; list-style: none; }
 .filas li { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: .75rem; min-height: 3rem; padding: .3rem 0; }
 .filas li + li { border-top: 1px solid var(--linea); }
@@ -388,9 +401,7 @@ a, button, label { touch-action: manipulation; }
 .filas .monto { grid-column: 2; font-weight: 750; font-variant-numeric: tabular-nums; }
 .filas a > strong:first-child + :is(.monto, p) { grid-row: 1; grid-column: 2; }
 .filas span { color: var(--tinta-2); font-size: .9rem; }
-.filas .debe { color: var(--peligro); font-weight: 600; }
 .por-cobrar .monto { grid-row: 1 / 3; align-self: center; font-size: 1.15rem; }
-.filas form .boton { min-height: 2.75rem; padding: .3rem .7rem; font-size: .9rem; font-stretch: 85%; }
 .por-cobrar li > p + p { color: var(--tinta-2); font-size: .9rem; }
 .marca { width: fit-content; color: var(--tinta-2); font-size: .9rem; font-weight: 600; }
 .marca.si { color: #17653a; }
@@ -399,25 +410,8 @@ a, button, label { touch-action: manipulation; }
 .deudas .importes { margin-top: .35rem; grid-template-columns: repeat(3, 1fr); }
 .deudas .importes dd { font-size: 1.05rem; }
 
-.posteriores { display: grid; gap: .5rem; background: #fff3cd; color: #4a3800; }
-.posteriores table { width: 100%; max-width: 30rem; border-collapse: collapse; font-variant-numeric: tabular-nums; }
-.posteriores :is(th, td) { padding: .3rem 0 .3rem .75rem; border-top: 1px solid rgb(74 56 0 / .18); text-align: right; font-weight: 500; }
-.posteriores :is(th, td):first-child { padding-left: 0; text-align: left; }
-.posteriores thead :is(th, td) { border: 0; font-size: .85rem; }
-.posteriores td:last-child { font-weight: 750; }
-.posteriores ul { padding: 0; margin: 0; }
-.posteriores .filas span { color: inherit; }
-.posteriores .filas li + li { border-color: rgb(74 56 0 / .18); }
 .resumen strong { display: inline-block; }
 .resumen strong::first-letter { text-transform: uppercase; }
-
-.cierres { display: grid; gap: .6rem; list-style: none; }
-.cierres a { grid-template-columns: 1fr auto; align-items: center; column-gap: .4rem; }
-.cierres .etiqueta { padding-inline: .4rem; font-stretch: 85%; }
-.cierres a > strong { font-size: 1.05rem; white-space: nowrap; }
-.cierres a > strong::first-letter { text-transform: uppercase; }
-.cierres .importes { grid-column: 1 / -1; }
-.cierres .importes dd { font-size: 1.1rem; }
 
 .hoja { max-width: 30rem; margin: 0 auto; padding: env(safe-area-inset-top, 0px) 0 0; }
 .hoja > :is(h1, p) { padding: 1rem 1.25rem 0; }
@@ -463,17 +457,13 @@ html[data-dir]::view-transition-new(rejilla) { animation: entrar .2s ease-out bo
 @keyframes entrar { from { opacity: 0; transform: translateX(var(--paso)); } }
 
 @media (min-width: 64rem) {
-  #programa, #cierre { grid-template: auto minmax(0, 1fr) / minmax(0, 1fr) auto; }
-  #cierre .barra { position: static; grid-template-columns: repeat(3, auto); }
-  .cierre-cuerpo { grid-area: 2 / 1 / 3 / 3; grid-template-columns: 1fr 1fr; gap: 1rem; padding: .8rem 1.25rem 2rem; }
-  .cierre-cuerpo > :not(.tarjeta) { grid-column: 1 / -1; }
-  .cerrar-jornada { width: fit-content; min-width: 16rem; }
-  .columnas { grid-template-columns: 1fr 1fr; gap: 1rem; align-items: start; }
-  .por-cobrar { grid-column: 1 / -1; }
-  .por-cobrar ul { grid-template-columns: 1fr 1fr; column-gap: 2rem; }
-  .por-cobrar li + li { border: 0; }
-  .cierres .importes, .cierres .tarjeta .importes { grid-template-columns: repeat(5, 1fr); }
-  @media (hover: hover) { .cierres a:hover { box-shadow: 0 0 0 1.5px var(--linea); } }
+  #programa, #ingresos { grid-template: auto minmax(0, 1fr) / minmax(0, 1fr) auto; }
+  #ingresos .barra { position: static; grid-template-columns: repeat(3, auto); }
+  .ingresos-cuerpo { grid-area: 2 / 1 / 3 / 3; grid-template-columns: 1fr 1fr; gap: 1rem; padding: .8rem 1.25rem 2rem; }
+  .periodo, .ancha { grid-column: 1 / -1; }
+  .periodo { grid-template-columns: 26rem auto; justify-content: start; align-items: end; gap: 1rem; }
+  .elegir { grid-template-columns: 10rem 10rem auto; align-items: end; }
+  .elegir .boton { grid-column: auto; }
   .cabecera { display: flex; gap: .8rem; padding: .8rem 1.25rem .6rem; }
   .cabecera h1 {
     position: static; flex: none; width: auto; height: auto; overflow: visible; clip-path: none;
@@ -481,7 +471,7 @@ html[data-dir]::view-transition-new(rejilla) { animation: entrar .2s ease-out bo
   }
   .titulo { min-width: 12rem; }
   .titulo strong { font-size: 1.5rem; }
-  .fechas, :is(.semana, .historial) .fechas { order: 1; margin: 0; }
+  .fechas, :is(.semana, .mes) .fechas { order: 1; margin: 0; }
   .semana .hoy { padding-inline: 1rem; }
   .hoy { order: 2; }
   .cuenta { order: 2; margin: 0; }

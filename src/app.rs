@@ -21,10 +21,10 @@ use tower_http::{
 
 use crate::{
     acceso::{self, Acceso},
-    assets, cierre,
+    assets,
     config::Conexion,
     error::{self, AppError},
-    pagos, programacion, reservas,
+    ingresos, pagos, programacion, reservas,
 };
 
 #[derive(Debug, Clone)]
@@ -80,13 +80,8 @@ pub fn router(state: AppState) -> Router {
             "/reservas/{id}/atender",
             axum::routing::post(reservas::handler::atender),
         )
-        .route(
-            "/cierre",
-            get(cierre::handler::mostrar).post(cierre::handler::cerrar),
-        )
-        .route("/cierre/confirmar", get(cierre::handler::confirmar))
-        .route("/cierre/pendientes", get(cierre::handler::pendientes))
-        .route("/cierre/historial", get(cierre::handler::historial))
+        .route("/ingresos", get(ingresos::handler::mostrar))
+        .route("/ingresos/pendientes", get(ingresos::handler::pendientes))
         .route("/cuenta", get(acceso::handler::cuenta))
         .route_layer(middleware::from_fn_with_state(
             state.clone(),

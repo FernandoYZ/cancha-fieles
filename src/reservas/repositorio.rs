@@ -111,16 +111,6 @@ pub fn canceladas_con_pagos(c: &Connection, dia: NaiveDate) -> rusqlite::Result<
     .collect()
 }
 
-/// Every booking of a date, cancelled ones included, in time order.
-pub fn del_dia(c: &Connection, dia: NaiveDate) -> rusqlite::Result<Vec<Reserva>> {
-    c.prepare_cached(&format!(
-        "SELECT {COLUMNAS} FROM reserva r JOIN cancha c ON c.id = r.cancha_id
-         WHERE r.fecha = ?1 ORDER BY r.hora_inicio, r.cancha_id, r.id"
-    ))?
-    .query_map([dia.to_string()], reserva)?
-    .collect()
-}
-
 /// Active bookings with a balance between two dates, both included: the most
 /// recent ones first, `limite` at most.
 pub fn con_saldo(

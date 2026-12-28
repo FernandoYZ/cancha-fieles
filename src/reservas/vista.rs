@@ -20,7 +20,7 @@ use crate::{
 
 /// Screen behind the panel, which a saved change replaces: the schedule or the
 /// daily closing.
-const PANTALLA: &str = "#programa, #cierre";
+const PANTALLA: &str = "#programa, #ingresos";
 
 /// Form for a new booking, or for changing `actual`.
 pub(super) fn formulario(

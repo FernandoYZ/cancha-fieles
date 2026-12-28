@@ -175,22 +175,26 @@ pub fn momento(m: &DateTime<FixedOffset>) -> String {
     format!("{} {}, {}", fecha_corta(fecha), fecha.year(), hora_de(m))
 }
 
-/// `4 al 10 ene 2027`, `30 nov al 6 dic 2026`, `28 dic 2026 al 3 ene 2027`.
+/// The week that starts on a Monday, as [`periodo`] writes it.
 pub fn semana(lunes: NaiveDate) -> String {
-    let domingo = sumar_dias(lunes, 6);
-    let mut desde = lunes.day().to_string();
-    if mes(lunes) != mes(domingo) {
-        desde = format!("{desde} {}", &mes(lunes)[..3]);
+    periodo(lunes, sumar_dias(lunes, 6))
+}
+
+/// `4 al 10 ene 2027`, `30 nov al 6 dic 2026`, `28 dic 2026 al 3 ene 2027`, or
+/// `4 ene 2027` when both dates are the same.
+pub fn periodo(desde: NaiveDate, hasta: NaiveDate) -> String {
+    let fin = format!("{} {} {}", hasta.day(), &mes(hasta)[..3], hasta.year());
+    if desde == hasta {
+        return fin;
     }
-    if lunes.year() != domingo.year() {
-        desde = format!("{desde} {}", lunes.year());
+    let mut inicio = desde.day().to_string();
+    if (desde.year(), desde.month()) != (hasta.year(), hasta.month()) {
+        inicio = format!("{inicio} {}", &mes(desde)[..3]);
     }
-    format!(
-        "{desde} al {} {} {}",
-        domingo.day(),
-        &mes(domingo)[..3],
-        domingo.year()
-    )
+    if desde.year() != hasta.year() {
+        inicio = format!("{inicio} {}", desde.year());
+    }
+    format!("{inicio} al {fin}")
 }
 
 #[cfg(test)]
@@ -244,5 +248,11 @@ mod tests {
         assert_eq!(semana(fecha("2027-01-04")), "4 al 10 ene 2027");
         assert_eq!(semana(fecha("2026-11-30")), "30 nov al 6 dic 2026");
         assert_eq!(semana(fecha("2026-12-28")), "28 dic 2026 al 3 ene 2027");
+        let dia = fecha("2026-12-28");
+        assert_eq!(periodo(dia, dia), "28 dic 2026");
+        assert_eq!(
+            periodo(fecha("2025-12-01"), dia),
+            "1 dic 2025 al 28 dic 2026"
+        );
     }
 }

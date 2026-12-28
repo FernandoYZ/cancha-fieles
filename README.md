@@ -104,26 +104,22 @@ Si el cliente paga al separar, marca el método en "¿Ya pagó?" y escribe el im
 - No queda guardado qué usuario registró cada pago.
 - En la vista de semana, los bloques de 30 minutos solo muestran el color y el símbolo; lo que falta pagar está en la vista de día y en el detalle.
 
-## Cierre diario
+## Ingresos
 
-La entrada "Cierre" muestra una fecha y deja tres cosas separadas:
+La entrada "Ingresos" muestra cuánto se recibió en cada cancha y en total. No hay nada que cerrar: las cifras siempre son las actuales.
 
-- **Total recibido:** los pagos registrados ese día, de cualquier separación, por método. Un adelanto del sábado cuenta el sábado, aunque se juegue el domingo.
-- **Separaciones para este día:** cuántas hay programadas, atendidas, por atender y canceladas, cuánto valen, cuánto se pagó de ellas en cualquier fecha y cuánto falta. Las canceladas no suman valor ni saldo; si tuvieron pagos, ese dinero sigue contando como recibido en su día.
-- **Pendientes de cobro:** los de esa fecha y, aparte, los de fechas anteriores. Al tocarlos se abre la lista con precio, pagado y saldo.
+- **Período:** Día, Semana (de lunes a domingo), Mes, o Fechas para elegir desde y hasta. Las flechas pasan al anterior o al siguiente.
+- **Total recibido:** por cancha y por método. Cada pago cuenta el día en que se registró: un adelanto del sábado cuenta el sábado, aunque se juegue el domingo. Lo pagado de una separación cancelada sigue contando.
+- **Falta cobrar:** el saldo de las separaciones de esas fechas y, aparte, el de fechas anteriores. No está sumado en lo recibido. Al tocarlo se abre la lista, con precio, pagado y saldo.
+- **Día por día:** los días con pagos, por cancha. Al tocar uno se ven sus pagos.
 
-**Atendida** se marca a mano, con un toque en la lista del cierre o desde el detalle, a partir de la fecha de la separación. No depende de la hora ni del pago. La marca se puede quitar. Una atendida no se cancela sin quitar antes la marca, y moverla a otra fecha la quita.
+**Atendida** se marca a mano desde el detalle, a partir de la fecha de la separación. No depende de la hora ni del pago. La marca se puede quitar. Una atendida no se cancela sin quitar antes la marca, y moverla a otra fecha la quita.
 
-**Cerrar jornada** guarda una fotografía de las cifras, después de mostrarlas para confirmar. Se puede cerrar hoy o una fecha pasada, una sola vez. El cierre no se edita ni se borra, y no bloquea nada: se puede seguir cobrando y modificando. Si después hay pagos o cambios de esa fecha, el cierre conserva sus cifras y avisa qué cambió.
+### Límites de los ingresos
 
-**Historial** lista los cierres por mes. Cada uno indica si tuvo movimientos posteriores.
-
-### Límites del cierre
-
-- No se puede reabrir ni repetir. Conviene cerrar al terminar el día.
-- No es un arqueo de caja: no compara con el dinero contado ni con Yape o los bancos.
-- La lista de pendientes anteriores muestra los 100 más recientes; el total los cuenta todos.
-- No queda guardado qué usuario cerró.
+- Es dinero recibido, no ganancia neta: el sistema no registra gastos.
+- Un pago cuenta en la cancha que tiene ahora su separación. Si se cambia de cancha, sus pagos anteriores pasan con ella.
+- La lista de lo que falta cobrar muestra las 100 más recientes; el total las cuenta todas.
 
 ## Migraciones
 
@@ -135,8 +131,9 @@ El programa actualiza la base al iniciar, después de guardar una copia `antes-d
 | `002_usuarios.sql` | Usuarios |
 | `003_pagos.sql` | Precio de cada separación e historial de pagos |
 | `004_cierres.sql` | Marca de atendida, cierres diarios e índices por fecha |
+| `005_sin_cierres.sql` | Quita los cierres diarios, que ya no se usan |
 
-La 003 calcula el precio de las separaciones que ya existían, incluidas las canceladas, según su horario. No cambia ningún otro dato y no crea pagos. La 004 solo agrega: ninguna separación anterior queda como atendida. Una versión anterior del programa no abre una base ya migrada.
+La 003 calcula el precio de las separaciones que ya existían, incluidas las canceladas, según su horario. No cambia ningún otro dato y no crea pagos. La 004 solo agrega: ninguna separación anterior queda como atendida. La 005 quita solo la tabla de cierres; separaciones, pagos y marcas de atendida quedan igual. Una versión anterior del programa no abre una base ya migrada.
 
 ## Publicar en internet
 
@@ -150,7 +147,7 @@ cargo test
 cargo clippy --all-targets -- -D warnings
 ```
 
-Las pruebas usan bases temporales, nunca `datos/`. Cubren tarifas, pagos, solicitudes simultáneas, cambios de horario con pagos, cancelaciones, reglas de la base, las migraciones desde las entregas anteriores y los cierres (día de cada pago, medianoche de Lima, fotografía, movimientos posteriores y reinicio). Lo que depende del navegador (panel, precio en vivo, tamaños de pantalla) se revisa a mano.
+Las pruebas usan bases temporales, nunca `datos/`. Cubren tarifas, pagos, solicitudes simultáneas, cambios de horario con pagos, cancelaciones, reglas de la base, las migraciones desde las entregas anteriores y los ingresos (por cancha y período, día de cada pago, medianoche de Lima y lo que falta cobrar). Lo que depende del navegador (panel, precio en vivo, tamaños de pantalla) se revisa a mano.
 
 | Ruta | Contenido |
 |---|---|
@@ -159,7 +156,7 @@ Las pruebas usan bases temporales, nunca `datos/`. Cubren tarifas, pagos, solici
 | `src/acceso/` | Usuarios, ingreso, sesiones y órdenes de consola |
 | `src/reservas/` | Validación, tarifa, SQL, handlers y vistas del panel |
 | `src/pagos/` | Registro e historial de pagos, saldo y estado |
-| `src/cierre/` | Resumen del día, cierres, historial y pendientes de cobro |
+| `src/ingresos/` | Ingresos por cancha y período, y lo que falta cobrar |
 | `src/dinero.rs` | Importes en céntimos enteros |
 | `src/programacion/` | Vista de día y de semana |
 | `src/plantillas/` | Documento base y datos de la petición HTMX |
