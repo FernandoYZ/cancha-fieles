@@ -46,6 +46,20 @@
     campo.focus();
   });
 
+  // Amounts: digits and up to two decimals. Phones already show the numeric
+  // keyboard, but some add other symbols, and text can be pasted.
+  const IMPORTE = /^\d{0,6}([.,]\d{0,2})?$/;
+  let previo = { valor: '', cursor: 0 };
+  document.addEventListener('beforeinput', (e) => {
+    if (e.target.inputMode === 'decimal') previo = { valor: e.target.value, cursor: e.target.selectionStart };
+  });
+  document.addEventListener('input', (e) => {
+    const campo = e.target;
+    if (campo.inputMode !== 'decimal' || IMPORTE.test(campo.value)) return;
+    campo.value = previo.valor;
+    campo.setSelectionRange(previo.cursor, previo.cursor);
+  });
+
   // A form opened by its own address has no HTMX (see `pagina_simple`), and
   // must not keep showing the price of another time.
   document.addEventListener('change', async (e) => {

@@ -3,7 +3,7 @@ use maud::{Markup, html};
 
 use super::{Programa, Vista, url};
 use crate::{
-    pagos::vista::indicador,
+    pagos::{modelo::EstadoPago, vista::indicador},
     plantillas,
     reservas::modelo::{Cancha, Reserva},
     tiempo::{self, APERTURA, CIERRE, INTERVALO, NOCHE},
@@ -295,7 +295,8 @@ fn ocupado(r: &Reserva) -> Markup {
     let intervalos = (r.fin - r.inicio) / INTERVALO;
     let rango = tiempo::rango(r.inicio, r.fin);
     let estado = r.estado_pago();
-    let descripcion = format!(
+    let pagado = estado == EstadoPago::Pagado;
+    let mut descripcion = format!(
         "{}: {}, {}, {rango}, {}, {}",
         r.responsable,
         r.cancha,
@@ -303,6 +304,9 @@ fn ocupado(r: &Reserva) -> Markup {
         r.precio,
         estado.clave()
     );
+    if !pagado {
+        descripcion = format!("{descripcion}, debe {}", r.saldo());
+    }
     html! {
         a.ocupado.corto[intervalos == 1] href={ "/reservas/" (r.id) } style={ "--intervalos-r:" (intervalos) }
             title=(descripcion) aria-label=(descripcion) {
@@ -310,8 +314,12 @@ fn ocupado(r: &Reserva) -> Markup {
             // Half an hour is one line; the week view keeps only the circle there.
             span class={ "cobro etiqueta " (estado.clave()) } {
                 (indicador(estado))
-                span.precio-corto[intervalos == 1] { (r.precio) }
-                @if intervalos > 1 { " " span.palabra { (estado.nombre()) } }
+                // What is left to pay, which is what has to be collected.
+                @if pagado {
+                    span.palabra { (estado.nombre()) }
+                } @else {
+                    span.debe { "Debe " } span.saldo { (r.saldo()) }
+                }
             }
             // Last, because it is what the stylesheet hides when a long name
             // needs the space: the position of the card already tells the time.

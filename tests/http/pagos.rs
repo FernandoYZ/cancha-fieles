@@ -233,24 +233,24 @@ async fn sin_htmx_el_pago_vuelve_al_detalle() {
 }
 
 #[tokio::test]
-async fn la_programacion_muestra_precio_y_estado_de_pago() {
+async fn la_programacion_muestra_lo_que_falta_pagar() {
     let app = App::con_reserva().await;
-    for (importe, vistos, estado) in [
-        ("", 0, "pendiente"),
-        ("30", 0, "parcial"),
-        ("60", 1, "pagado"),
+    for (importe, vistos, estado, visible, descrito) in [
+        ("", 0, "pendiente", "Debe S/90", "pendiente, debe S/90"),
+        ("30", 0, "parcial", "Debe S/60", "parcial, debe S/60"),
+        ("60", 1, "pagado", "Pagado", "pagado"),
     ] {
         if !importe.is_empty() {
             app.pagar(1, importe, "yape", vistos).await;
         }
         for vista in ["dia", "semana"] {
             let r = app.get(&format!("/?vista={vista}&fecha=2026-12-28")).await;
-            assert!(texto(&r).contains("S/90"), "{vista}");
+            assert!(texto(&r).contains(visible), "{vista} {visible}");
             assert!(r.cuerpo.contains(&format!("class=\"pago {estado}\"")));
             // For screen readers, and as a tooltip where the word does not fit.
             assert!(
                 r.cuerpo
-                    .contains(&format!("5:00 a 7:00 pm, S/90, {estado}"))
+                    .contains(&format!("5:00 a 7:00 pm, S/90, {descrito}\""))
             );
         }
     }
