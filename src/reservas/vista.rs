@@ -18,6 +18,10 @@ use crate::{
     tiempo::{self, APERTURA, CIERRE, INTERVALO},
 };
 
+/// Screen behind the panel, which a saved change replaces: the schedule or the
+/// daily closing.
+const PANTALLA: &str = "#programa, #cierre";
+
 /// Form for a new booking, or for changing `actual`.
 pub(super) fn formulario(
     actual: Option<&Reserva>,
@@ -44,7 +48,7 @@ pub(super) fn formulario(
     html! {
         (encabezado(titulo, &volver))
         form.panel-cuerpo method="post" action=(accion) novalidate
-            hx-post=(accion) hx-target="#programa" hx-swap="outerHTML"
+            hx-post=(accion) hx-target=(PANTALLA) hx-swap="outerHTML"
             hx-disabled-elt="find button[type=submit]" hx-disinherit="*" {
             @if let Some((primera, detalle)) = e.general.split_first() {
                 div.alerta role="alert" {
@@ -214,7 +218,12 @@ fn excedente(precio: Centimos, pagado: Centimos) -> String {
 }
 
 /// `serie`: active bookings from this one on, and the date of the last.
-pub(super) fn detalle(r: &Reserva, serie: Option<(i64, NaiveDate)>, historial: &[Pago]) -> Markup {
+pub(super) fn detalle(
+    r: &Reserva,
+    serie: Option<(i64, NaiveDate)>,
+    historial: &[Pago],
+    hoy: NaiveDate,
+) -> Markup {
     let volver = programacion::url(Vista::Dia, r.fecha);
     html! {
         (encabezado(&r.responsable, &volver))
@@ -231,6 +240,7 @@ pub(super) fn detalle(r: &Reserva, serie: Option<(i64, NaiveDate)>, historial: &
                 p.horario { (tiempo::rango(r.inicio, r.fin)) }
                 p.fecha { (tiempo::fecha_larga(r.fecha)) }
                 p.lugar { (r.cancha) ", " (tiempo::duracion(r.fin - r.inicio)) }
+                @if r.atendida { p.marca.si { "Atendida" } }
             }
             @if let Some((_, ultima)) = serie.filter(|(cantidad, _)| *cantidad > 1) {
                 p.nota { "Se repite cada semana, hasta el " (tiempo::fecha_larga(ultima)) "." }
@@ -242,10 +252,28 @@ pub(super) fn detalle(r: &Reserva, serie: Option<(i64, NaiveDate)>, historial: &
                     @if r.saldo() > Centimos::CERO {
                         a.boton.principal href={ "/reservas/" (r.id) "/pagos/nuevo" } { "Registrar pago" }
                     }
+                    @if r.atendida {
+                        (atender(r.id, "no", "Quitar marca de atendida"))
+                    } @else if r.fecha <= hoy {
+                        (atender(r.id, "si", "Marcar como atendida"))
+                    }
                     a.boton href={ "/reservas/" (r.id) "/editar" } { "Modificar" }
-                    a.boton.peligro href={ "/reservas/" (r.id) "/cancelar" } { "Cancelar separación" }
+                    @if !r.atendida {
+                        a.boton.peligro href={ "/reservas/" (r.id) "/cancelar" } { "Cancelar separación" }
+                    }
                 }
             }
+        }
+    }
+}
+
+fn atender(id: i64, valor: &str, texto: &str) -> Markup {
+    let accion = format!("/reservas/{id}/atender");
+    html! {
+        form method="post" action=(accion)
+            hx-post=(accion) hx-target="#panel-contenido" hx-swap="innerHTML"
+            hx-disabled-elt="find button" {
+            button.boton type="submit" name="atendida" value=(valor) { (texto) }
         }
     }
 }
@@ -261,7 +289,7 @@ pub(super) fn confirmar_cancelacion(
     html! {
         (encabezado("¿Cancelar esta separación?", &programacion::url(Vista::Dia, r.fecha)))
         form.panel-cuerpo method="post" action=(accion)
-            hx-post=(accion) hx-target="#programa" hx-swap="outerHTML"
+            hx-post=(accion) hx-target=(PANTALLA) hx-swap="outerHTML"
             hx-disabled-elt="find button[type=submit]" {
             p.resumen {
                 strong { (r.responsable) } br;

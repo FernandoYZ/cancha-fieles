@@ -104,6 +104,27 @@ Si el cliente paga al separar, marca el método en "¿Ya pagó?" y escribe el im
 - No queda guardado qué usuario registró cada pago.
 - En la vista de semana, los bloques de 30 minutos solo muestran el color y el símbolo; lo que falta pagar está en la vista de día y en el detalle.
 
+## Cierre diario
+
+La entrada "Cierre" muestra una fecha y deja tres cosas separadas:
+
+- **Total recibido:** los pagos registrados ese día, de cualquier separación, por método. Un adelanto del sábado cuenta el sábado, aunque se juegue el domingo.
+- **Separaciones para este día:** cuántas hay programadas, atendidas, por atender y canceladas, cuánto valen, cuánto se pagó de ellas en cualquier fecha y cuánto falta. Las canceladas no suman valor ni saldo; si tuvieron pagos, ese dinero sigue contando como recibido en su día.
+- **Pendientes de cobro:** los de esa fecha y, aparte, los de fechas anteriores. Al tocarlos se abre la lista con precio, pagado y saldo.
+
+**Atendida** se marca a mano, con un toque en la lista del cierre o desde el detalle, a partir de la fecha de la separación. No depende de la hora ni del pago. La marca se puede quitar. Una atendida no se cancela sin quitar antes la marca, y moverla a otra fecha la quita.
+
+**Cerrar jornada** guarda una fotografía de las cifras, después de mostrarlas para confirmar. Se puede cerrar hoy o una fecha pasada, una sola vez. El cierre no se edita ni se borra, y no bloquea nada: se puede seguir cobrando y modificando. Si después hay pagos o cambios de esa fecha, el cierre conserva sus cifras y avisa qué cambió.
+
+**Historial** lista los cierres por mes. Cada uno indica si tuvo movimientos posteriores.
+
+### Límites del cierre
+
+- No se puede reabrir ni repetir. Conviene cerrar al terminar el día.
+- No es un arqueo de caja: no compara con el dinero contado ni con Yape o los bancos.
+- La lista de pendientes anteriores muestra los 100 más recientes; el total los cuenta todos.
+- No queda guardado qué usuario cerró.
+
 ## Migraciones
 
 El programa actualiza la base al iniciar, después de guardar una copia `antes-de-migrar-NNN.db` en la carpeta de respaldos. Cada migración se aplica completa o no se aplica, y una sola vez.
@@ -113,8 +134,9 @@ El programa actualiza la base al iniciar, después de guardar una copia `antes-d
 | `001_inicial.sql` | Canchas y separaciones |
 | `002_usuarios.sql` | Usuarios |
 | `003_pagos.sql` | Precio de cada separación e historial de pagos |
+| `004_cierres.sql` | Marca de atendida, cierres diarios e índices por fecha |
 
-La 003 calcula el precio de las separaciones que ya existían, incluidas las canceladas, según su horario. No cambia ningún otro dato y no crea pagos. Una versión anterior del programa no abre una base ya migrada.
+La 003 calcula el precio de las separaciones que ya existían, incluidas las canceladas, según su horario. No cambia ningún otro dato y no crea pagos. La 004 solo agrega: ninguna separación anterior queda como atendida. Una versión anterior del programa no abre una base ya migrada.
 
 ## Publicar en internet
 
@@ -128,7 +150,7 @@ cargo test
 cargo clippy --all-targets -- -D warnings
 ```
 
-Las pruebas usan bases temporales, nunca `datos/`. Cubren tarifas, pagos, solicitudes simultáneas, cambios de horario con pagos, cancelaciones, reglas de la base y la migración desde la primera entrega. Lo que depende del navegador (panel, precio en vivo, tamaños de pantalla) se revisa a mano.
+Las pruebas usan bases temporales, nunca `datos/`. Cubren tarifas, pagos, solicitudes simultáneas, cambios de horario con pagos, cancelaciones, reglas de la base, las migraciones desde las entregas anteriores y los cierres (día de cada pago, medianoche de Lima, fotografía, movimientos posteriores y reinicio). Lo que depende del navegador (panel, precio en vivo, tamaños de pantalla) se revisa a mano.
 
 | Ruta | Contenido |
 |---|---|
@@ -137,6 +159,7 @@ Las pruebas usan bases temporales, nunca `datos/`. Cubren tarifas, pagos, solici
 | `src/acceso/` | Usuarios, ingreso, sesiones y órdenes de consola |
 | `src/reservas/` | Validación, tarifa, SQL, handlers y vistas del panel |
 | `src/pagos/` | Registro e historial de pagos, saldo y estado |
+| `src/cierre/` | Resumen del día, cierres, historial y pendientes de cobro |
 | `src/dinero.rs` | Importes en céntimos enteros |
 | `src/programacion/` | Vista de día y de semana |
 | `src/plantillas/` | Documento base y datos de la petición HTMX |

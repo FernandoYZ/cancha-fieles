@@ -1,5 +1,7 @@
 //! Requests against the whole router, with a fixed clock.
 
+use std::cell::Cell;
+
 use axum::{
     Router,
     body::{Body, to_bytes},
@@ -14,9 +16,21 @@ use chrono::{DateTime, FixedOffset};
 use tokio_rusqlite::{Connection, rusqlite};
 use tower::ServiceExt;
 
-/// Sunday 2026-12-27, 10:10 in Lima.
+thread_local! {
+    /// Each test runs on its own thread, and its server on the same one.
+    static RELOJ: Cell<&'static str> = const { Cell::new("2026-12-27T10:10:00-05:00") };
+}
+
+/// Sunday 2026-12-27, 10:10 in Lima, until [`poner_reloj`] changes it.
 pub fn reloj() -> DateTime<FixedOffset> {
-    DateTime::parse_from_rfc3339("2026-12-27T10:10:00-05:00").unwrap()
+    let lima = FixedOffset::west_opt(5 * 3600).unwrap();
+    DateTime::parse_from_rfc3339(RELOJ.get())
+        .unwrap()
+        .with_timezone(&lima)
+}
+
+pub fn poner_reloj(momento: &'static str) {
+    RELOJ.set(momento);
 }
 
 pub struct App {
@@ -93,6 +107,12 @@ impl App {
         .await
     }
 
+    /// Moves the clock and logs in again: sessions last one day.
+    pub async fn adelantar(&mut self, momento: &'static str) {
+        poner_reloj(momento);
+        self.cookie = self.ingresar(USUARIO, CLAVE).await.sesion();
+    }
+
     pub async fn enviar(&self, mut request: Request<Body>) -> Respuesta {
         if !self.cookie.is_empty() {
             let cookie = self.cookie.parse().unwrap();
@@ -127,13 +147,16 @@ impl App {
 
     /// POST as HTMX does it, from the week view.
     pub async fn post(&self, uri: &str, cuerpo: &str) -> Respuesta {
+        self.post_desde("/?vista=semana&fecha=2026-12-27", uri, cuerpo)
+            .await
+    }
+
+    /// Same, from the screen at `pantalla`.
+    pub async fn post_desde(&self, pantalla: &str, uri: &str, cuerpo: &str) -> Respuesta {
         self.enviar(
             Request::post(uri)
                 .header("HX-Request", "true")
-                .header(
-                    "HX-Current-URL",
-                    "http://localhost/?vista=semana&fecha=2026-12-27",
-                )
+                .header("HX-Current-URL", format!("http://localhost{pantalla}"))
                 .header(header::CONTENT_TYPE, "application/x-www-form-urlencoded")
                 .body(Body::from(cuerpo.to_owned()))
                 .unwrap(),
@@ -144,6 +167,15 @@ impl App {
     pub async fn reservar(&self, cancha: u8, fecha: &str, inicio: &str, fin: &str) -> Respuesta {
         self.post("/reservas", &formulario(cancha, fecha, inicio, fin))
             .await
+    }
+
+    /// Registers a payment, having seen `vistos` payments on the form.
+    pub async fn pagar(&self, reserva: i64, importe: &str, metodo: &str, vistos: u8) -> Respuesta {
+        self.post(
+            &format!("/reservas/{reserva}/pagos"),
+            &format!("importe={importe}&metodo={metodo}&pagos_vistos={vistos}"),
+        )
+        .await
     }
 
     pub async fn valor<T>(&self, sql: &'static str) -> T
@@ -168,4 +200,22 @@ pub fn formulario(cancha: u8, fecha: &str, inicio: &str, fin: &str) -> String {
     format!(
         "cancha_id={cancha}&fecha={fecha}&hora_inicio={inicio}&hora_fin={fin}&responsable=CHUNGA&observaciones="
     )
+}
+
+/// Text of a page without tags, with single spaces.
+pub fn texto(r: &Respuesta) -> String {
+    let mut limpio = String::new();
+    let mut dentro = false;
+    for c in r.cuerpo.chars() {
+        match c {
+            '<' => dentro = true,
+            '>' => {
+                dentro = false;
+                limpio.push(' ');
+            }
+            c if !dentro => limpio.push(c),
+            _ => {}
+        }
+    }
+    limpio.split_whitespace().collect::<Vec<_>>().join(" ")
 }

@@ -23,6 +23,10 @@ pub enum ReservaError {
     NoEncontrada,
     #[error("the booking is cancelled")]
     Cancelada,
+    #[error("the booking is marked as attended")]
+    Atendida,
+    #[error("the date of the booking has not come yet")]
+    Futura,
     #[error("the booking changed since it was read")]
     Desactualizada,
     #[error("the payments are larger than the new price")]
@@ -35,7 +39,8 @@ pub enum ReservaError {
 
 const COLUMNAS: &str = "r.id, r.cancha_id, c.nombre, r.serie_id, r.responsable, r.fecha,
     r.hora_inicio, r.hora_fin, r.observaciones, r.estado, r.version, r.precio_total,
-    (SELECT COALESCE(SUM(p.monto), 0) FROM pagos p WHERE p.reserva_id = r.id)";
+    (SELECT COALESCE(SUM(p.monto), 0) FROM pagos p WHERE p.reserva_id = r.id),
+    r.atendida_at IS NOT NULL";
 
 fn fecha(fila: &Row<'_>, columna: usize) -> rusqlite::Result<NaiveDate> {
     let texto: String = fila.get(columna)?;
@@ -64,6 +69,7 @@ fn reserva(fila: &Row<'_>) -> rusqlite::Result<Reserva> {
         version: fila.get(10)?,
         precio: fila.get(11)?,
         pagado: fila.get(12)?,
+        atendida: fila.get(13)?,
     })
 }
 
@@ -105,6 +111,34 @@ pub fn canceladas_con_pagos(c: &Connection, dia: NaiveDate) -> rusqlite::Result<
     .collect()
 }
 
+/// Every booking of a date, cancelled ones included, in time order.
+pub fn del_dia(c: &Connection, dia: NaiveDate) -> rusqlite::Result<Vec<Reserva>> {
+    c.prepare_cached(&format!(
+        "SELECT {COLUMNAS} FROM reserva r JOIN cancha c ON c.id = r.cancha_id
+         WHERE r.fecha = ?1 ORDER BY r.hora_inicio, r.cancha_id, r.id"
+    ))?
+    .query_map([dia.to_string()], reserva)?
+    .collect()
+}
+
+/// Active bookings with a balance between two dates, both included: the most
+/// recent ones first, `limite` at most.
+pub fn con_saldo(
+    c: &Connection,
+    desde: NaiveDate,
+    hasta: NaiveDate,
+    limite: u32,
+) -> rusqlite::Result<Vec<Reserva>> {
+    c.prepare_cached(&format!(
+        "SELECT {COLUMNAS} FROM reserva r JOIN cancha c ON c.id = r.cancha_id
+         WHERE r.estado = 'activa' AND r.fecha BETWEEN ?1 AND ?2
+           AND r.precio_total > (SELECT COALESCE(SUM(p.monto), 0) FROM pagos p WHERE p.reserva_id = r.id)
+         ORDER BY r.fecha DESC, r.hora_inicio, r.cancha_id LIMIT ?3"
+    ))?
+    .query_map(params![desde.to_string(), hasta.to_string(), limite], reserva)?
+    .collect()
+}
+
 /// # Errors
 ///
 /// `NoEncontrada` when no booking has that id. Cancelled ones are returned.
@@ -118,15 +152,17 @@ pub fn buscar(c: &Connection, id: i64) -> Result<Reserva, ReservaError> {
 }
 
 /// Last date and number of active bookings from this one on, itself
-/// included, when it repeats every week.
+/// included, when it repeats every week. Later ones already attended do not
+/// count: cancelling the series leaves them as they are.
 pub fn siguientes(c: &Connection, r: &Reserva) -> rusqlite::Result<Option<(i64, NaiveDate)>> {
     let Some(serie) = r.serie_id else {
         return Ok(None);
     };
     c.query_row(
         "SELECT COUNT(*), COALESCE(MAX(fecha), ?2) FROM reserva
-         WHERE serie_id = ?1 AND fecha >= ?2 AND estado = 'activa'",
-        params![serie, r.fecha.to_string()],
+         WHERE serie_id = ?1 AND fecha >= ?2 AND estado = 'activa'
+           AND (atendida_at IS NULL OR id = ?3)",
+        params![serie, r.fecha.to_string(), r.id],
         |fila| Ok(Some((fila.get(0)?, fecha(fila, 1)?))),
     )
 }
@@ -135,7 +171,7 @@ pub fn siguientes(c: &Connection, r: &Reserva) -> rusqlite::Result<Option<(i64, 
 pub fn siguientes_con_pagos(c: &Connection, r: &Reserva) -> rusqlite::Result<i64> {
     c.query_row(
         "SELECT COUNT(*) FROM reserva r
-         WHERE serie_id = ?1 AND fecha >= ?2 AND estado = 'activa'
+         WHERE serie_id = ?1 AND fecha >= ?2 AND estado = 'activa' AND atendida_at IS NULL
            AND EXISTS (SELECT 1 FROM pagos p WHERE p.reserva_id = r.id)",
         params![r.serie_id, r.fecha.to_string()],
         |fila| fila.get(0),
@@ -210,7 +246,8 @@ pub fn crear(
     Ok(primera)
 }
 
-/// Changes one booking and keeps its payments. `version` is the one the user
+/// Changes one booking and keeps its payments. Another date takes away the
+/// mark of attended, which was about the previous one. `version` is the one the user
 /// was looking at, and `precio_visto` the new price shown before saving: it is
 /// only compared, the price saved is always computed here.
 ///
@@ -251,7 +288,8 @@ pub fn modificar(
     }
     tx.execute(
         "UPDATE reserva SET cancha_id = ?2, responsable = ?3, fecha = ?4, hora_inicio = ?5,
-                hora_fin = ?6, observaciones = ?7, updated_at = ?8, precio_total = ?9, version = version + 1
+                hora_fin = ?6, observaciones = ?7, updated_at = ?8, precio_total = ?9, version = version + 1,
+                atendida_at = CASE WHEN fecha = ?4 THEN atendida_at END
          WHERE id = ?1",
         params![
             id,
@@ -273,7 +311,7 @@ pub fn modificar(
 ///
 /// # Errors
 ///
-/// `Cancelada` when it already was.
+/// `Cancelada` when it already was, `Atendida` when the group already came.
 pub fn cancelar(
     c: &mut Connection,
     id: i64,
@@ -281,18 +319,46 @@ pub fn cancelar(
     ahora: DateTime<FixedOffset>,
 ) -> Result<usize, ReservaError> {
     let tx = c.transaction_with_behavior(TransactionBehavior::Immediate)?;
-    let actual = buscar_activa(&tx, id)?;
+    let actual = buscar_cancelable(&tx, id)?;
     let serie = match alcance {
         Alcance::SoloEsta => None,
         Alcance::EstaYSiguientes => actual.serie_id,
     };
     let canceladas = tx.execute(
         "UPDATE reserva SET estado = 'cancelada', updated_at = ?2, version = version + 1
-         WHERE estado = 'activa' AND (id = ?1 OR (serie_id = ?3 AND fecha >= ?4))",
+         WHERE estado = 'activa' AND atendida_at IS NULL AND (id = ?1 OR (serie_id = ?3 AND fecha >= ?4))",
         params![id, marca(ahora), serie, actual.fecha.to_string()],
     )?;
     tx.commit()?;
     Ok(canceladas)
+}
+
+/// Marks an active booking as attended, or takes the mark away. Doing it twice
+/// changes nothing.
+///
+/// # Errors
+///
+/// `Futura` when its date has not come, `Cancelada` or `NoEncontrada`.
+pub fn atender(
+    c: &mut Connection,
+    id: i64,
+    atendida: bool,
+    ahora: DateTime<FixedOffset>,
+) -> Result<(), ReservaError> {
+    let tx = c.transaction_with_behavior(TransactionBehavior::Immediate)?;
+    let actual = buscar_activa(&tx, id)?;
+    if atendida && actual.fecha > ahora.date_naive() {
+        return Err(ReservaError::Futura);
+    }
+    if atendida != actual.atendida {
+        tx.execute(
+            "UPDATE reserva SET atendida_at = iif(?2, ?3, NULL), updated_at = ?3, version = version + 1
+             WHERE id = ?1",
+            params![id, atendida, marca(ahora)],
+        )?;
+        tx.commit()?;
+    }
+    Ok(())
 }
 
 fn marca(ahora: DateTime<FixedOffset>) -> String {
@@ -308,6 +374,18 @@ pub fn buscar_activa(c: &Connection, id: i64) -> Result<Reserva, ReservaError> {
         Estado::Activa => Ok(r),
         Estado::Cancelada => Err(ReservaError::Cancelada),
     }
+}
+
+/// # Errors
+///
+/// Those of [`buscar_activa`], and `Atendida`: cancelling it would erase that
+/// the group came.
+pub fn buscar_cancelable(c: &Connection, id: i64) -> Result<Reserva, ReservaError> {
+    let r = buscar_activa(c, id)?;
+    if r.atendida {
+        return Err(ReservaError::Atendida);
+    }
+    Ok(r)
 }
 
 fn exigir_cancha(tx: &Transaction<'_>, id: i64) -> Result<(), ReservaError> {

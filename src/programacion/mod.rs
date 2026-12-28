@@ -1,7 +1,7 @@
 //! Schedule screen: one day with the three courts, or the whole week.
 
 pub(crate) mod handler;
-mod vista;
+pub(crate) mod vista;
 
 use chrono::NaiveDate;
 

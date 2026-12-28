@@ -36,6 +36,10 @@ impl From<ReservaError> for AppError {
         match error {
             ReservaError::NoEncontrada => Self::NoEncontrado("Esa separación no existe."),
             ReservaError::Cancelada => Self::Conflicto("Esa separación ya estaba cancelada."),
+            ReservaError::Atendida => Self::Conflicto(
+                "Esa separación está marcada como atendida. Quita la marca antes de cancelarla.",
+            ),
+            ReservaError::Futura => Self::Conflicto("Todavía no llega la fecha de esa separación."),
             otro => Self::Base(otro.to_string()),
         }
     }

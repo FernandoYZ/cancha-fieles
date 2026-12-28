@@ -50,6 +50,13 @@ pub fn leer_fecha(texto: &str) -> Option<NaiveDate> {
     (fecha.to_string() == texto).then_some(fecha)
 }
 
+/// The date in an address, or `otra` when it is missing, wrong or absurd.
+pub fn leer_fecha_o(texto: &str, otra: NaiveDate) -> NaiveDate {
+    leer_fecha(texto)
+        .filter(|f| (2000..=2100).contains(&f.year()))
+        .unwrap_or(otra)
+}
+
 /// Strict `HH:MM`, from `00:00` to `24:00`, to minutes since midnight.
 pub fn leer_hora(texto: &str) -> Option<u16> {
     let (horas, minutos) = texto.split_once(':')?;
@@ -157,11 +164,15 @@ pub fn fecha_larga(fecha: NaiveDate) -> String {
     )
 }
 
+/// `10:10 am`.
+pub fn hora_de(m: &DateTime<FixedOffset>) -> String {
+    hora(u16::try_from(m.hour() * 60 + m.minute()).expect("a day has 1440 minutes"))
+}
+
 /// `dom 27 dic 2026, 10:10 am`.
 pub fn momento(m: &DateTime<FixedOffset>) -> String {
-    let minuto = u16::try_from(m.hour() * 60 + m.minute()).expect("a day has 1440 minutes");
     let fecha = m.date_naive();
-    format!("{} {}, {}", fecha_corta(fecha), fecha.year(), hora(minuto))
+    format!("{} {}, {}", fecha_corta(fecha), fecha.year(), hora_de(m))
 }
 
 /// `4 al 10 ene 2027`, `30 nov al 6 dic 2026`, `28 dic 2026 al 3 ene 2027`.

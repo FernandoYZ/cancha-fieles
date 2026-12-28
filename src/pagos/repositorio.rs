@@ -28,7 +28,9 @@ impl From<rusqlite::Error> for PagoError {
     }
 }
 
-fn pago(fila: &Row<'_>) -> rusqlite::Result<Pago> {
+/// Reads a payment from the first five columns: id, monto, metodo_pago,
+/// fecha_pago and observacion.
+pub(crate) fn pago(fila: &Row<'_>) -> rusqlite::Result<Pago> {
     let texto: String = fila.get(3)?;
     let fecha = DateTime::parse_from_rfc3339(&texto)
         .map_err(|e| rusqlite::Error::FromSqlConversionFailure(3, Type::Text, Box::new(e)))?;

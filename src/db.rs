@@ -19,6 +19,7 @@ const MIGRACIONES: &[&str] = &[
     include_str!("../migrations/001_inicial.sql"),
     include_str!("../migrations/002_usuarios.sql"),
     include_str!("../migrations/003_pagos.sql"),
+    include_str!("../migrations/004_cierres.sql"),
 ];
 
 #[derive(Debug, thiserror::Error)]
@@ -70,6 +71,13 @@ pub async fn en_memoria() -> Result<Connection, StartupError> {
         .await
         .map_err(desenvolver)?;
     Ok(conn)
+}
+
+/// Changes whenever something was written, by this server or by any other
+/// program using the file.
+pub(crate) fn cambios(c: &rusqlite::Connection) -> rusqlite::Result<String> {
+    let externos: i64 = c.pragma_query_value(None, "data_version", |r| r.get(0))?;
+    Ok(format!("{}-{externos}", c.total_changes()))
 }
 
 fn desenvolver(error: tokio_rusqlite::Error<MigracionError>) -> StartupError {
@@ -187,5 +195,42 @@ mod tests {
             repositorio::buscar(&c, 1).unwrap().precio.to_string(),
             "S/1"
         );
+    }
+
+    /// Upgrades a database of the second delivery, with prices and payments.
+    #[test]
+    fn migrar_agrega_los_cierres_sin_cambiar_reservas_ni_pagos() {
+        let mut c = primera_entrega();
+        c.execute_batch(MIGRACIONES[2]).unwrap();
+        c.pragma_update(None, "user_version", 3).unwrap();
+        c.execute_batch(
+            "INSERT INTO pagos (reserva_id, monto, metodo_pago, fecha_pago, observacion)
+             SELECT id, 1000, 'yape', fecha || 'T10:00:00-05:00', 'nota' FROM reserva
+             WHERE estado = 'activa'",
+        )
+        .unwrap();
+        let todo = |c: &rusqlite::Connection| -> (String, String, String) {
+            c.query_row(
+                "SELECT (SELECT group_concat(concat_ws('|', id, precio_total)) FROM reserva),
+                        (SELECT group_concat(concat_ws('|', id, reserva_id, monto, metodo_pago, fecha_pago, observacion)) FROM pagos),
+                        (SELECT group_concat(sql) FROM (SELECT sql FROM sqlite_schema WHERE type = 'trigger'
+                             AND tbl_name IN ('reserva', 'pagos') ORDER BY name))",
+                [],
+                |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?)),
+            )
+            .unwrap()
+        };
+        let antes = (sin_precio(&c), todo(&c));
+        migrar(&mut c, None).unwrap();
+        assert_eq!((sin_precio(&c), todo(&c)), antes);
+        // Nobody is taken as attended, and no closing is made up.
+        let inventado: i64 = c
+            .query_row(
+                "SELECT (SELECT COUNT(atendida_at) FROM reserva) + (SELECT COUNT(*) FROM cierres_diarios)",
+                [],
+                |r| r.get(0),
+            )
+            .unwrap();
+        assert_eq!(inventado, 0);
     }
 }

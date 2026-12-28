@@ -3,7 +3,7 @@ use axum::{
     http::StatusCode,
     response::{IntoResponse, Response},
 };
-use chrono::{Datelike, NaiveDate};
+use chrono::NaiveDate;
 use maud::{Markup, html};
 use serde::Deserialize;
 use tokio_rusqlite::rusqlite;
@@ -11,6 +11,7 @@ use tokio_rusqlite::rusqlite;
 use super::{Programa, Vista, url, vista};
 use crate::{
     app::AppState,
+    cierre, db,
     error::AppError,
     plantillas::{self, htmx::Htmx},
     reservas::repositorio,
@@ -33,9 +34,7 @@ pub(crate) async fn mostrar(
     htmx: Htmx,
 ) -> Result<Response, AppError> {
     let vista = Vista::leer(&consulta.vista).unwrap_or(Vista::por_dispositivo(htmx.movil));
-    let fecha = tiempo::leer_fecha(&consulta.fecha)
-        .filter(|f| (2000..=2100).contains(&f.year()))
-        .unwrap_or_else(|| (state.ahora)().date_naive());
+    let fecha = tiempo::leer_fecha_o(&consulta.fecha, (state.ahora)().date_naive());
     let programa = cargar(&state, vista, fecha).await?;
     if htmx.fragmento && consulta.rev == programa.revision {
         return Ok(StatusCode::NO_CONTENT.into_response());
@@ -61,9 +60,6 @@ async fn cargar(state: &AppState, vista: Vista, fecha: NaiveDate) -> Result<Prog
     let (canchas, reservas, canceladas, cambios) = state
         .db
         .call(move |c| {
-            // Writes by this server, and by any other program using the file.
-            let externos: i64 = c.pragma_query_value(None, "data_version", |r| r.get(0))?;
-            let cambios = format!("{}-{externos}", c.total_changes());
             Ok::<_, rusqlite::Error>((
                 repositorio::canchas_activas(c)?,
                 repositorio::activas_entre(c, desde, hasta)?,
@@ -71,7 +67,7 @@ async fn cargar(state: &AppState, vista: Vista, fecha: NaiveDate) -> Result<Prog
                     Vista::Dia => repositorio::canceladas_con_pagos(c, fecha)?,
                     Vista::Semana => Vec::new(),
                 },
-                cambios,
+                db::cambios(c)?,
             ))
         })
         .await?;
@@ -87,14 +83,18 @@ async fn cargar(state: &AppState, vista: Vista, fecha: NaiveDate) -> Result<Prog
     })
 }
 
-/// Answer to a saved change: the schedule on the date affected, in the view
-/// the user had, plus a notice. The panel closes on `panel-cerrar`.
+/// Answer to a saved change, plus a notice: the daily closing when the user was
+/// there, or the schedule on the date affected, in the view they had. The panel closes on `panel-cerrar`.
 pub(crate) async fn tras_guardar(
     state: &AppState,
     htmx: &Htmx,
     fecha: NaiveDate,
     mensaje: &str,
 ) -> Result<Response, AppError> {
+    if let Some(en_pantalla) = &htmx.cierre_actual {
+        let fecha = tiempo::leer_fecha_o(en_pantalla, (state.ahora)().date_naive());
+        return cierre::handler::tras_guardar(state, fecha, &plantillas::aviso_oob(mensaje)).await;
+    }
     let vista = htmx
         .vista_actual
         .unwrap_or(Vista::por_dispositivo(htmx.movil));

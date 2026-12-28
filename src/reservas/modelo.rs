@@ -32,6 +32,8 @@ pub struct Reserva {
     pub fin: u16,
     pub observaciones: String,
     pub estado: Estado,
+    /// Someone confirmed that the group came. Independent of the payments.
+    pub atendida: bool,
     pub version: i64,
     /// Agreed when the time was booked; later rates do not change it.
     pub precio: Centimos,

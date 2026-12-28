@@ -21,7 +21,7 @@ use tower_http::{
 
 use crate::{
     acceso::{self, Acceso},
-    assets,
+    assets, cierre,
     config::Conexion,
     error::{self, AppError},
     pagos, programacion, reservas,
@@ -76,6 +76,17 @@ pub fn router(state: AppState) -> Router {
             "/reservas/{id}/cancelar",
             get(reservas::handler::confirmar_cancelacion).post(reservas::handler::cancelar),
         )
+        .route(
+            "/reservas/{id}/atender",
+            axum::routing::post(reservas::handler::atender),
+        )
+        .route(
+            "/cierre",
+            get(cierre::handler::mostrar).post(cierre::handler::cerrar),
+        )
+        .route("/cierre/confirmar", get(cierre::handler::confirmar))
+        .route("/cierre/pendientes", get(cierre::handler::pendientes))
+        .route("/cierre/historial", get(cierre::handler::historial))
         .route("/cuenta", get(acceso::handler::cuenta))
         .route_layer(middleware::from_fn_with_state(
             state.clone(),

@@ -209,16 +209,19 @@
     porId(dx < 0 ? 'dia-siguiente' : 'dia-anterior')?.click();
   }, { passive: true });
 
-  // Bookings made on another device: check every 30 s and when coming back.
-  // An open panel waits, because its form writes into the current schedule.
+  // Changes made on another device: check every 30 s and when coming back.
+  // An open panel waits, because its form writes into the current screen.
+  const pantalla = () => porId('programa') ?? porId('cierre');
   function refrescar() {
-    if (document.visibilityState === 'visible' && !panel.open && porId('programa')) {
-      htmx.trigger('#programa', 'refrescar');
+    if (document.visibilityState === 'visible' && !panel.open && pantalla()) {
+      htmx.trigger(pantalla(), 'refrescar');
     }
   }
   setInterval(refrescar, 30_000);
-  // Sent by the server after a payment: the panel stays open on the booking
-  // and the schedule behind it shows the new state.
-  document.addEventListener('programa-cambio', () => htmx.trigger('#programa', 'refrescar'));
+  // Sent by the server after a payment or a mark of attended: the panel stays
+  // open on the booking and the screen behind it shows the new state.
+  document.addEventListener('programa-cambio', () => {
+    if (pantalla()) htmx.trigger(pantalla(), 'refrescar');
+  });
   document.addEventListener('visibilitychange', refrescar);
 })();

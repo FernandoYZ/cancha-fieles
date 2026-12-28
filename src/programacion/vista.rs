@@ -3,6 +3,7 @@ use maud::{Markup, html};
 
 use super::{Programa, Vista, url};
 use crate::{
+    cierre,
     pagos::{modelo::EstadoPago, vista::indicador},
     plantillas,
     reservas::modelo::{Cancha, Reserva},
@@ -40,7 +41,7 @@ pub(super) fn programa(p: &Programa) -> Markup {
                 }
                 @if !p.canceladas.is_empty() { (canceladas(p)) }
             }
-            (barra(p))
+            (barra(Pestana::Programa(p.vista), p.fecha, p.hoy))
         }
     }
 }
@@ -91,13 +92,13 @@ fn navegacion(p: &Programa) -> Markup {
         }
         nav.fechas aria-label="Fechas" {
             a.flecha href=(ir(-7)) data-dir="atras" aria-label="Semana anterior" { (icono("M15 5l-7 7 7 7")) }
-            @if p.vista == Vista::Dia { (tira_de_dias(p, lunes)) }
+            @if p.vista == Vista::Dia { (tira_de_dias(p.fecha, p.hoy, |dia| url(Vista::Dia, dia))) }
             a.flecha href=(ir(7)) data-dir="adelante" aria-label="Semana siguiente" { (icono("M9 5l7 7-7 7")) }
         }
     }
 }
 
-fn icono(trazo: &str) -> Markup {
+pub(crate) fn icono(trazo: &str) -> Markup {
     html! {
         svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor"
             stroke-width="2.25" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" {
@@ -106,51 +107,76 @@ fn icono(trazo: &str) -> Markup {
     }
 }
 
-fn tira_de_dias(p: &Programa, lunes: NaiveDate) -> Markup {
+/// The week of a date, one link per day.
+pub(crate) fn tira_de_dias(
+    fecha: NaiveDate,
+    hoy: NaiveDate,
+    url: impl Fn(NaiveDate) -> String,
+) -> Markup {
+    let lunes = tiempo::lunes_de(fecha);
     html! {
         div.dias {
             // Used by the swipe gesture and by keyboard users.
-            a.oculto #dia-anterior href=(url(Vista::Dia, tiempo::sumar_dias(p.fecha, -1)))
+            a.oculto #dia-anterior href=(url(tiempo::sumar_dias(fecha, -1)))
                 data-dir="atras" { "Día anterior" }
             @for i in 0..7 {
                 @let dia = tiempo::sumar_dias(lunes, i);
-                a.dia-tira.es-hoy[dia == p.hoy] href=(url(Vista::Dia, dia)) data-dir=(direccion(p.fecha, dia))
+                a.dia-tira.es-hoy[dia == hoy] href=(url(dia)) data-dir=(direccion(fecha, dia))
                     aria-label=(tiempo::fecha_larga(dia))
-                    aria-current=[(dia == p.fecha).then_some("date")] {
+                    aria-current=[(dia == fecha).then_some("date")] {
                     span { (tiempo::dia_corto(dia)) }
                     strong { (dia.day()) }
                 }
             }
-            a.oculto #dia-siguiente href=(url(Vista::Dia, tiempo::sumar_dias(p.fecha, 1)))
+            a.oculto #dia-siguiente href=(url(tiempo::sumar_dias(fecha, 1)))
                 data-dir="adelante" { "Día siguiente" }
         }
     }
 }
 
-/// View switch and main action: a bottom bar on phones, top right on a laptop.
-fn barra(p: &Programa) -> Markup {
-    let opcion = |vista: Vista, texto: &str, trazo: &str| {
+/// Entry of the main bar that is on screen.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(crate) enum Pestana {
+    Programa(Vista),
+    Cierre,
+}
+
+/// Screens and main action: a bottom bar on phones, top right on a laptop.
+/// The daily closing has its own main action, so it does not show "Separar".
+pub(crate) fn barra(actual: Pestana, fecha: NaiveDate, hoy: NaiveDate) -> Markup {
+    let en_programa = actual != Pestana::Cierre;
+    let opcion = |pestana: Pestana, texto: &str, trazo: &str| {
+        let destino = match pestana {
+            Pestana::Programa(vista) => url(vista, fecha),
+            Pestana::Cierre => cierre::url(fecha),
+        };
+        // Between the schedule and the closing, the whole page changes.
+        let parcial = en_programa && pestana != Pestana::Cierre;
         html! {
-            a href=(url(vista, p.fecha)) aria-current=[(p.vista == vista).then_some("page")]
-                hx-boost="true" hx-target="#programa" hx-swap="outerHTML transition:true"
-                hx-replace-url="true" hx-sync="#programa:replace" {
+            a href=(destino) aria-current=[(actual == pestana).then_some("page")]
+                hx-boost=[parcial.then_some("true")] hx-target=[parcial.then_some("#programa")]
+                hx-swap=[parcial.then_some("outerHTML transition:true")]
+                hx-replace-url=[parcial.then_some("true")] hx-sync=[parcial.then_some("#programa:replace")] {
                 (icono(trazo))
                 (texto)
             }
         }
     };
     // A new booking cannot start in the past.
-    let para_nueva = p.fecha.max(p.hoy);
+    let para_nueva = fecha.max(hoy);
     html! {
         nav.barra aria-label="Principal" {
-            (opcion(Vista::Dia, "Día", "M5 6h14v13H5zM5 10h14M9 3.5V6M15 3.5V6M10 14.5h4"))
-            a.boton.principal href={ "/reservas/nueva?fecha=" (para_nueva) }
-                hx-boost="true" hx-target="#panel-contenido" hx-swap="innerHTML"
-                hx-push-url="false" hx-sync="#panel-contenido:replace" {
-                (icono("M12 5v14M5 12h14"))
-                "Separar"
+            (opcion(Pestana::Programa(Vista::Dia), "Día", "M5 6h14v13H5zM5 10h14M9 3.5V6M15 3.5V6M10 14.5h4"))
+            (opcion(Pestana::Programa(Vista::Semana), "Semana", "M4 5h4v14H4zM10 5h4v14h-4zM16 5h4v14h-4z"))
+            @if en_programa {
+                a.boton.principal href={ "/reservas/nueva?fecha=" (para_nueva) }
+                    hx-boost="true" hx-target="#panel-contenido" hx-swap="innerHTML"
+                    hx-push-url="false" hx-sync="#panel-contenido:replace" {
+                    (icono("M12 5v14M5 12h14"))
+                    "Separar"
+                }
             }
-            (opcion(Vista::Semana, "Semana", "M4 5h4v14H4zM10 5h4v14h-4zM16 5h4v14h-4z"))
+            (opcion(Pestana::Cierre, "Cierre", "M4 7h16v11H4zM12 15a2.5 2.5 0 1 0 0-5 2.5 2.5 0 0 0 0 5z"))
         }
     }
 }

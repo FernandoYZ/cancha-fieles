@@ -5,7 +5,7 @@ use axum::{
     response::{IntoResponse, Redirect, Response},
 };
 use chrono::NaiveDate;
-use maud::Markup;
+use maud::{Markup, html};
 use serde::Deserialize;
 
 use super::{
@@ -42,6 +42,13 @@ pub(crate) struct Intervalo {
 #[serde(default)]
 pub(crate) struct Cancelacion {
     alcance: String,
+}
+
+#[derive(Debug, Default, Deserialize)]
+#[serde(default)]
+pub(crate) struct Atencion {
+    /// `si`, anything else takes the mark away.
+    atendida: String,
 }
 
 /// Shows a screen in the panel (HTMX) or as a page of its own.
@@ -161,7 +168,7 @@ pub(crate) async fn leer_detalle(state: &AppState, id: i64) -> Result<(Reserva, 
         })
         .await
         .map_err(desenvolver)?;
-    let contenido = vista::detalle(&reserva, serie, &historial);
+    let contenido = vista::detalle(&reserva, serie, &historial, (state.ahora)().date_naive());
     Ok((reserva, contenido))
 }
 
@@ -228,7 +235,7 @@ pub(crate) async fn confirmar_cancelacion(
     let (reserva, serie, con_pagos) = state
         .db
         .call(move |c| {
-            let reserva = repositorio::buscar_activa(c, id)?;
+            let reserva = repositorio::buscar_cancelable(c, id)?;
             let serie = repositorio::siguientes(c, &reserva)?;
             let con_pagos = repositorio::siguientes_con_pagos(c, &reserva)?;
             Ok((reserva, serie, con_pagos))
@@ -266,6 +273,44 @@ pub(crate) async fn cancelar(
         format!("{canceladas} separaciones canceladas")
     };
     guardado(&state, &htmx, fecha, &mensaje).await
+}
+
+/// `POST /reservas/{id}/atender`
+pub(crate) async fn atender(
+    State(state): State<AppState>,
+    Path(id): Path<i64>,
+    htmx: Htmx,
+    Form(atencion): Form<Atencion>,
+) -> Result<Response, AppError> {
+    let ahora = (state.ahora)();
+    let atendida = atencion.atendida == "si";
+    state
+        .db
+        .call(move |c| repositorio::atender(c, id, atendida, ahora))
+        .await
+        .map_err(desenvolver)?;
+    let mensaje = if atendida {
+        "Marcada como atendida"
+    } else {
+        "Marca de atendida quitada"
+    };
+    detalle_actualizado(&state, &htmx, id, mensaje).await
+}
+
+/// Answer to a change that leaves the detail open. The screen behind the
+/// panel updates itself on `programa-cambio`.
+pub(crate) async fn detalle_actualizado(
+    state: &AppState,
+    htmx: &Htmx,
+    id: i64,
+    mensaje: &str,
+) -> Result<Response, AppError> {
+    if !htmx.fragmento {
+        return Ok(Redirect::to(&format!("/reservas/{id}")).into_response());
+    }
+    let (_, detalle) = leer_detalle(state, id).await?;
+    let contenido = html! { (detalle) (plantillas::aviso_oob(mensaje)) };
+    Ok(([("HX-Trigger", "programa-cambio")], contenido).into_response())
 }
 
 async fn buscar(state: &AppState, id: i64) -> Result<Reserva, AppError> {

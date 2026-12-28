@@ -2,9 +2,8 @@ use axum::{
     Form,
     extract::{Path, State},
     http::StatusCode,
-    response::{IntoResponse, Redirect, Response},
+    response::{IntoResponse, Response},
 };
-use maud::html;
 use serde::Deserialize;
 
 use super::{
@@ -16,7 +15,7 @@ use crate::{
     app::AppState,
     dinero::Centimos,
     error::AppError,
-    plantillas::{self, htmx::Htmx},
+    plantillas::htmx::Htmx,
     reservas::{
         self,
         handler::panel,
@@ -111,7 +110,10 @@ pub(crate) async fn registrar(
         .call(move |c| repositorio::registrar(c, id, vistos, &nuevo, ahora))
         .await;
     let (estado, errores) = match resultado {
-        Ok(()) => return registrado(&state, &htmx, id).await,
+        Ok(()) => {
+            return reservas::handler::detalle_actualizado(&state, &htmx, id, "Pago registrado")
+                .await;
+        }
         Err(tokio_rusqlite::Error::Error(PagoError::SuperaSaldo(saldo))) => (
             StatusCode::UNPROCESSABLE_ENTITY,
             Errores {
@@ -132,17 +134,6 @@ pub(crate) async fn registrar(
         Err(otro) => return Err(otro.into()),
     };
     rechazar(&state, &htmx, id, &formulario, estado, &errores).await
-}
-
-/// The detail with the new balance and history. The schedule behind the panel
-/// updates itself on `programa-cambio`.
-async fn registrado(state: &AppState, htmx: &Htmx, id: i64) -> Result<Response, AppError> {
-    if !htmx.fragmento {
-        return Ok(Redirect::to(&format!("/reservas/{id}")).into_response());
-    }
-    let (_, detalle) = reservas::handler::leer_detalle(state, id).await?;
-    let contenido = html! { (detalle) (plantillas::aviso_oob("Pago registrado")) };
-    Ok(([("HX-Trigger", "programa-cambio")], contenido).into_response())
 }
 
 /// Shows the form again over the current balance and history.

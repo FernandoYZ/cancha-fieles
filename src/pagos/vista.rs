@@ -19,7 +19,7 @@ pub(crate) fn indicador(estado: EstadoPago) -> Markup {
     html! { i class={ "pago " (estado.clave()) } aria-hidden="true" {} }
 }
 
-fn importe(etiqueta: &str, valor: Centimos) -> Markup {
+pub(crate) fn importe(etiqueta: &str, valor: Centimos) -> Markup {
     html! { div { dt { (etiqueta) } dd { (valor) } } }
 }
 

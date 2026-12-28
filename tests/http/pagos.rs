@@ -1,20 +1,11 @@
 //! Prices and payments, checked through HTTP and in the stored data.
 
-use crate::comun::{App, Respuesta, formulario};
+use crate::comun::{App, formulario, texto};
 use axum::http::StatusCode;
 
 const PAGOS: &str = "SELECT COUNT(*) FROM pagos";
 
 impl App {
-    /// Registers a payment, having seen `vistos` payments on the form.
-    async fn pagar(&self, reserva: i64, importe: &str, metodo: &str, vistos: u8) -> Respuesta {
-        self.post(
-            &format!("/reservas/{reserva}/pagos"),
-            &format!("importe={importe}&metodo={metodo}&pagos_vistos={vistos}"),
-        )
-        .await
-    }
-
     /// One booking, 17:00 to 19:00 (S/90), on court 1.
     async fn con_reserva() -> Self {
         let app = Self::nueva().await;
@@ -22,24 +13,6 @@ impl App {
         assert_eq!(r.estado, StatusCode::OK);
         app
     }
-}
-
-/// Text of a page without tags, with single spaces.
-fn texto(r: &Respuesta) -> String {
-    let mut limpio = String::new();
-    let mut dentro = false;
-    for c in r.cuerpo.chars() {
-        match c {
-            '<' => dentro = true,
-            '>' => {
-                dentro = false;
-                limpio.push(' ');
-            }
-            c if !dentro => limpio.push(c),
-            _ => {}
-        }
-    }
-    limpio.split_whitespace().collect::<Vec<_>>().join(" ")
 }
 
 #[tokio::test]

@@ -39,6 +39,17 @@
 - **Las canceladas con pagos se listan al final de su día.** Sin eso no habría forma de llegar a ellas.
 - **Una cancelada no muestra saldo:** el negocio no definió si se sigue debiendo.
 
+## Cierre diario
+
+- **La recaudación sale de `pagos` por `fecha_pago`**, nunca por la fecha de la separación. Todas las marcas de tiempo llevan la hora de Lima (`-05:00`), así que un día es el rango de texto entre su fecha y la siguiente, y usa un índice.
+- **"Atendida" es una columna (`atendida_at`), no un tercer `estado`.** Una atendida sigue ocupando su horario y aceptando pagos, igual que cualquier activa. Un estado nuevo obligaba a reconstruir la tabla con datos reales y a cambiar cada consulta y trigger que pregunta por `activa`.
+- **La fotografía no es una fuente de datos:** solo se muestra y se compara. Los triggers rechazan editarla, borrarla o repetir la fecha.
+- **Dos columnas más que las pedidas:** `valor_reservas`, para conservar todas las cifras que se vieron al confirmar, y `ultimo_pago_id`, para saber con exactitud qué pagos llegaron después. La hora tiene precisión de segundos y no alcanza.
+- **Los movimientos posteriores se calculan** al comparar la fotografía con las cifras actuales y buscar pagos con id mayor. No hay registro de auditoría: dos cambios que se compensan exactamente y no son pagos no se notan.
+- **Cifras vistas antes de cerrar:** la confirmación lleva las cifras en pantalla (`visto`), como `pagos_vistos`. Si algo cambió, se muestran las nuevas y se pide confirmar otra vez, porque un cierre no se puede corregir.
+- **Las canceladas cuentan en la fecha de la separación**, no en el día en que se cancelaron: ese día no se guarda.
+- **Del kiosco** se tomó la estructura: selector de día, tarjetas de cifras y listas en dos columnas. Sin su botón de imprimir, que no se pidió.
+
 ## Interfaz
 
 - **Fondo blanco, sin celdas.** Solo una línea tenue por hora, la noche con un tinte leve y las separaciones como tarjetas de color. Antes cada cancha se dibujaba como una cancha de fútbol; el cliente prefirió el fondo blanco.
@@ -54,4 +65,5 @@
 - Modificar una serie completa. Hoy se cancela desde una fecha y se crea otra.
 - Sugerir responsables ya usados al escribir.
 - Pantalla para cambiar nombres de canchas u horario de atención.
+- Reabrir un cierre, con motivo y conservando el anterior.
 - Copia automática fuera del servidor.
